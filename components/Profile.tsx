@@ -1,9 +1,10 @@
 
-import React, { useState, useRef } from 'react';
-import { ChevronLeft, User, Mail, FileText, Upload, CheckCircle2, AlertCircle, Eye, RefreshCw, Terminal, FileCode, Download, Info, Briefcase, Code2, GraduationCap } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { ChevronLeft, User, Mail, FileText, Upload, CheckCircle2, AlertCircle, Eye, RefreshCw, Terminal, FileCode, Download, Info, Briefcase, Code2, GraduationCap, Loader2 } from 'lucide-react';
 import { useTranslation } from '../App';
 import { User as UserType, InterviewConfig } from '../types';
 import { fileService } from '../services/file';
+import { resumeService, ResumeStatus, type ResumeData, type ParsedResumeContent } from '../services/resume';
 
 interface ProfileProps {
   user: UserType;
@@ -18,15 +19,118 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [userInfo, setUserInfo] = useState({ username: user.username, email: user.email });
-  const [resumeText, setResumeText] = useState(config.resumeText);
+  const [resumeData, setResumeData] = useState<ResumeData | null>(null);
+  const [parsedContent, setParsedContent] = useState<ParsedResumeContent | null>(null);
   const [resumeFileName, setResumeFileName] = useState(config.resumeFileName || '');
   const [resumeFileType, setResumeFileType] = useState(config.resumeFileType || '');
   const [resumeFileData, setResumeFileData] = useState(config.resumeFileData || '');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
+  const [isParsing, setIsParsing] = useState(false);
+  const [parseStatus, setParseStatus] = useState<'idle' | 'parsing' | 'success' | 'error'>('idle');
+  const [parseError, setParseError] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(!!config.resumeFileData || !!config.resumeText);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState<string | null>(null);
+
+  // Load existing resume data on mount
+  useEffect(() => {
+    const loadResumeData = async () => {
+      try {
+        const data = await resumeService.getResume();
+        setResumeData(data);
+        
+        // Parse resume JSON content
+        if (data.resume_json) {
+          const content = resumeService.parseResumeJson(data.resume_json);
+          setParsedContent(content);
+        }
+
+        // Update parse status based on resume status
+        if (data.status === ResumeStatus.PARSING) {
+          setParseStatus('parsing');
+          setIsParsing(true);
+          // Start polling for status updates
+          pollResumeStatus();
+        } else if (data.status === ResumeStatus.SUCCESS) {
+          setParseStatus('success');
+        } else if (data.status === ResumeStatus.FAILED) {
+          setParseStatus('error');
+          setParseError('简历解析失败，请重新上传');
+        }
+      } catch (err) {
+        console.error('Failed to load resume data:', err);
+        // Resume might not exist yet, which is fine
+      }
+    };
+
+    loadResumeData();
+  }, []);
+
+  // Poll resume parsing status
+  const pollResumeStatus = async () => {
+    try {
+      const data = await resumeService.pollResumeStatus({
+        maxAttempts: 30,
+        interval: 2000,
+        onProgress: (attempt, status) => {
+          console.log(`Polling attempt ${attempt}, status: ${status}`);
+          if (status === ResumeStatus.PARSING) {
+            setParseStatus('parsing');
+          }
+        }
+      });
+
+      // Parsing completed successfully
+      setResumeData(data);
+      setParseStatus('success');
+      setIsParsing(false);
+      setParseError(null);
+
+      // Parse resume JSON content
+      if (data.resume_json) {
+        const content = resumeService.parseResumeJson(data.resume_json);
+        setParsedContent(content);
+        
+        // Update parent component with parsed resume text
+        const resumeText = formatResumeText(content);
+        onUpdateResume(resumeText, {
+          resumeFileName: resumeFileName,
+          resumeFileType: resumeFileType,
+          resumeFileData: resumeFileData,
+          resumeFileId: data.resume_file_id
+        });
+      }
+    } catch (err) {
+      console.error('Resume parsing failed:', err);
+      setParseStatus('error');
+      setIsParsing(false);
+      setParseError(err instanceof Error ? err.message : '简历解析失败，请重试');
+    }
+  };
+
+  // Format parsed resume content to text
+  const formatResumeText = (content: ParsedResumeContent): string => {
+    const sections: string[] = [];
+
+    if (content.skills && content.skills.length > 0) {
+      sections.push('技能:\n' + content.skills.join('\n'));
+    }
+
+    if (content.projects && content.projects.length > 0) {
+      sections.push('项目经验:\n' + content.projects.join('\n\n'));
+    }
+
+    if (content.educations && content.educations.length > 0) {
+      sections.push('教育背景:\n' + content.educations.join('\n'));
+    }
+
+    if (content.work_experience && content.work_experience.length > 0) {
+      sections.push('工作经验:\n' + content.work_experience.join('\n\n'));
+    }
+
+    return sections.join('\n\n');
+  };
 
   const handleSaveInfo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,11 +164,13 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
     }
 
     setError(null);
+    setParseError(null);
     setIsUploading(true);
     setUploadProgress(0);
+    setParseStatus('idle');
 
     try {
-      // Upload file using FileService
+      // Step 1: Upload file using FileService
       const result = await fileService.uploadWithProgress(1, file, (progress) => {
         setUploadProgress(Math.round(progress));
       });
@@ -86,24 +192,37 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
       const meta = {
         resumeFileName: file.name,
         resumeFileType: file.type || (file.name.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
-        resumeFileData: base64Data
+        resumeFileData: base64Data,
+        resumeFileId: result.file_id.toString()
       };
 
       setResumeFileName(file.name);
       setResumeFileType(meta.resumeFileType);
       setResumeFileData(base64Data);
-      
-      // Store file_id for later use (e.g., resume parsing)
-      const fileIdText = `文件已上传 (ID: ${result.file_id})`;
-      setResumeText(fileIdText);
-      onUpdateResume(fileIdText, { ...meta, resumeFileId: result.file_id });
       setShowPreview(true);
+      setIsUploading(false);
+
+      // Step 2: Trigger resume parsing
+      setIsParsing(true);
+      setParseStatus('parsing');
+
+      try {
+        await resumeService.parseResume(parseInt(result.file_id, 10));
+        
+        // Step 3: Poll for parsing completion
+        await pollResumeStatus();
+      } catch (parseErr) {
+        console.error('Resume parsing error:', parseErr);
+        setParseStatus('error');
+        setIsParsing(false);
+        setParseError(parseErr instanceof Error ? parseErr.message : '简历解析失败，请重试');
+      }
 
     } catch (err) {
       console.error('File upload error:', err);
       setError(err instanceof Error ? err.message : t.uploadError || '文件上传失败，请重试');
-    } finally {
       setIsUploading(false);
+    } finally {
       setUploadProgress(0);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -197,30 +316,73 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
                   {resumeFileName || t.currentDoc}
                 </span>
               </div>
-              <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider flex-shrink-0 ${resumeText ? 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-200 text-gray-500 dark:bg-white/5 dark:text-gray-400 border border-gray-200 dark:border-none'}`}>
-                {resumeText ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
-                {resumeText ? t.active : t.notLoaded}
+              <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider flex-shrink-0 ${
+                parseStatus === 'success' ? 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400' :
+                parseStatus === 'parsing' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' :
+                parseStatus === 'error' ? 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400' :
+                'bg-gray-200 text-gray-500 dark:bg-white/5 dark:text-gray-400 border border-gray-200 dark:border-none'
+              }`}>
+                {parseStatus === 'success' && <CheckCircle2 className="w-3 h-3" />}
+                {parseStatus === 'parsing' && <Loader2 className="w-3 h-3 animate-spin" />}
+                {parseStatus === 'error' && <AlertCircle className="w-3 h-3" />}
+                {parseStatus === 'idle' && <AlertCircle className="w-3 h-3" />}
+                {parseStatus === 'success' ? t.active : parseStatus === 'parsing' ? '解析中' : parseStatus === 'error' ? '解析失败' : t.notLoaded}
               </div>
             </div>
             
-            {resumeText && (
+            {parseStatus === 'parsing' && (
+              <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-500/10 rounded-xl flex items-center gap-3 text-blue-600 dark:text-blue-400 text-xs font-medium">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                正在解析简历内容，请稍候...
+              </div>
+            )}
+
+            {parseStatus === 'error' && parseError && (
+              <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-500/10 rounded-xl flex items-center gap-3 text-red-600 dark:text-red-400 text-xs font-medium">
+                <AlertCircle className="w-4 h-4" />
+                {parseError}
+              </div>
+            )}
+            
+            {parseStatus === 'success' && parsedContent && (
               <div className="mt-6 pt-6 border-t border-gray-100 dark:border-white/10 space-y-4">
                  <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-gray-400">
-                    <span>Parsed Content</span>
+                    <span>已解析内容</span>
                     <CheckCircle2 className="w-3 h-3 text-green-500" />
                  </div>
                  <div className="grid grid-cols-3 gap-2">
-                    <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-100 dark:border-white/5 flex flex-col items-center gap-1">
-                       <Briefcase className="w-3 h-3 text-blue-500" />
-                       <span className="text-[8px] font-bold">Experience</span>
+                    <div className={`p-3 rounded-xl border flex flex-col items-center gap-1 ${
+                      parsedContent.work_experience && parsedContent.work_experience.length > 0
+                        ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-500/20'
+                        : 'bg-gray-50 dark:bg-white/5 border-gray-100 dark:border-white/5'
+                    }`}>
+                       <Briefcase className={`w-3 h-3 ${parsedContent.work_experience && parsedContent.work_experience.length > 0 ? 'text-blue-500' : 'text-gray-400'}`} />
+                       <span className="text-[8px] font-bold">工作经验</span>
+                       {parsedContent.work_experience && parsedContent.work_experience.length > 0 && (
+                         <span className="text-[8px] text-blue-500">{parsedContent.work_experience.length} 项</span>
+                       )}
                     </div>
-                    <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-100 dark:border-white/5 flex flex-col items-center gap-1">
-                       <Code2 className="w-3 h-3 text-purple-500" />
-                       <span className="text-[8px] font-bold">Projects</span>
+                    <div className={`p-3 rounded-xl border flex flex-col items-center gap-1 ${
+                      parsedContent.projects && parsedContent.projects.length > 0
+                        ? 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-500/20'
+                        : 'bg-gray-50 dark:bg-white/5 border-gray-100 dark:border-white/5'
+                    }`}>
+                       <Code2 className={`w-3 h-3 ${parsedContent.projects && parsedContent.projects.length > 0 ? 'text-purple-500' : 'text-gray-400'}`} />
+                       <span className="text-[8px] font-bold">项目经验</span>
+                       {parsedContent.projects && parsedContent.projects.length > 0 && (
+                         <span className="text-[8px] text-purple-500">{parsedContent.projects.length} 项</span>
+                       )}
                     </div>
-                    <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-100 dark:border-white/5 flex flex-col items-center gap-1">
-                       <GraduationCap className="w-3 h-3 text-orange-500" />
-                       <span className="text-[8px] font-bold">Education</span>
+                    <div className={`p-3 rounded-xl border flex flex-col items-center gap-1 ${
+                      parsedContent.educations && parsedContent.educations.length > 0
+                        ? 'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-500/20'
+                        : 'bg-gray-50 dark:bg-white/5 border-gray-100 dark:border-white/5'
+                    }`}>
+                       <GraduationCap className={`w-3 h-3 ${parsedContent.educations && parsedContent.educations.length > 0 ? 'text-orange-500' : 'text-gray-400'}`} />
+                       <span className="text-[8px] font-bold">教育背景</span>
+                       {parsedContent.educations && parsedContent.educations.length > 0 && (
+                         <span className="text-[8px] text-orange-500">{parsedContent.educations.length} 项</span>
+                       )}
                     </div>
                  </div>
               </div>
@@ -240,8 +402,8 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
               
               <button 
                 onClick={() => setShowPreview(!showPreview)}
-                disabled={!resumeText}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all border ${showPreview ? 'bg-black text-white dark:bg-white dark:text-black border-black' : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/10 shadow-sm'}`}
+                disabled={!resumeData && !resumeFileData}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all border ${showPreview ? 'bg-black text-white dark:bg-white dark:text-black border-black' : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/10 shadow-sm'} disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 <Eye className="w-4 h-4" />
                 {t.preview}
@@ -303,7 +465,7 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
             )}
           </div>
 
-          {showPreview && (resumeFileData || resumeText) && (
+          {showPreview && (resumeFileData || parsedContent) && (
             <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2.5rem] p-8 md:p-10 shadow-md animate-in slide-in-from-top-6 duration-500 overflow-hidden relative transition-all">
                <div className="absolute top-0 right-0 p-8 opacity-5">
                   <FileText className="w-32 h-32" />
@@ -327,36 +489,110 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
                </div>
                
                <div className="space-y-8 relative z-10">
-                  <div className="bg-gray-100 dark:bg-black/40 p-1 sm:p-4 rounded-[2rem] border border-gray-200 dark:border-white/10 min-h-[400px]">
-                    {isPDF && resumeFileData ? (
-                      <iframe 
-                        src={`data:application/pdf;base64,${resumeFileData}#toolbar=0&navpanes=0&scrollbar=1`}
-                        className="w-full h-[800px] rounded-2xl border-none shadow-inner"
-                        title="Resume Visual Preview"
-                      />
-                    ) : isDOCX ? (
-                      <div className="flex flex-col items-center justify-center py-24 text-center px-8">
-                         <div className="w-20 h-20 bg-blue-50 dark:bg-blue-500/10 rounded-3xl flex items-center justify-center mb-6 border border-blue-200 dark:border-blue-500/20">
-                            <Info className="w-10 h-10 text-blue-500" />
-                         </div>
-                         <h4 className="text-lg font-bold dark:text-white mb-2">{t.docxNotSupported}</h4>
-                         <p className="text-sm text-gray-400 font-medium max-w-sm">
-                           {t.verificationText}
-                         </p>
-                      </div>
-                    ) : null}
-                  </div>
+                  {resumeFileData && (
+                    <div className="bg-gray-100 dark:bg-black/40 p-1 sm:p-4 rounded-[2rem] border border-gray-200 dark:border-white/10 min-h-[400px]">
+                      {isPDF ? (
+                        <iframe 
+                          src={`data:application/pdf;base64,${resumeFileData}#toolbar=0&navpanes=0&scrollbar=1`}
+                          className="w-full h-[800px] rounded-2xl border-none shadow-inner"
+                          title="Resume Visual Preview"
+                        />
+                      ) : isDOCX ? (
+                        <div className="flex flex-col items-center justify-center py-24 text-center px-8">
+                           <div className="w-20 h-20 bg-blue-50 dark:bg-blue-500/10 rounded-3xl flex items-center justify-center mb-6 border border-blue-200 dark:border-blue-500/20">
+                              <Info className="w-10 h-10 text-blue-500" />
+                           </div>
+                           <h4 className="text-lg font-bold dark:text-white mb-2">{t.docxNotSupported}</h4>
+                           <p className="text-sm text-gray-400 font-medium max-w-sm">
+                             {t.verificationText}
+                           </p>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
 
-                  {resumeText && (
+                  {parsedContent && parseStatus === 'success' && (
                     <div className="bg-white dark:bg-black/40 p-8 rounded-[2rem] border border-gray-200 dark:border-white/10">
                        <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-6 flex items-center gap-2">
                           <Terminal className="w-3 h-3" />
-                          {t.extractedText}
+                          解析后的简历内容
                        </h4>
-                       <div className="max-h-[800px] overflow-y-auto pr-4 custom-scrollbar">
-                         <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap text-gray-700 dark:text-gray-300 font-medium">
-                           {resumeText}
-                         </div>
+                       <div className="max-h-[800px] overflow-y-auto pr-4 custom-scrollbar space-y-6">
+                         {parsedContent.skills && parsedContent.skills.length > 0 && (
+                           <div className="space-y-3">
+                             <h5 className="text-sm font-bold text-blue-600 dark:text-blue-400 flex items-center gap-2">
+                               <div className="w-1 h-4 bg-blue-500 rounded-full"></div>
+                               技能
+                             </h5>
+                             <div className="pl-4 space-y-2">
+                               {parsedContent.skills.map((skill, idx) => (
+                                 <p key={idx} className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                                   • {skill}
+                                 </p>
+                               ))}
+                             </div>
+                           </div>
+                         )}
+
+                         {parsedContent.projects && parsedContent.projects.length > 0 && (
+                           <div className="space-y-3">
+                             <h5 className="text-sm font-bold text-purple-600 dark:text-purple-400 flex items-center gap-2">
+                               <div className="w-1 h-4 bg-purple-500 rounded-full"></div>
+                               项目经验
+                             </h5>
+                             <div className="pl-4 space-y-4">
+                               {parsedContent.projects.map((project, idx) => (
+                                 <div key={idx} className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap border-l-2 border-purple-200 dark:border-purple-800 pl-4">
+                                   {project}
+                                 </div>
+                               ))}
+                             </div>
+                           </div>
+                         )}
+
+                         {parsedContent.educations && parsedContent.educations.length > 0 && (
+                           <div className="space-y-3">
+                             <h5 className="text-sm font-bold text-orange-600 dark:text-orange-400 flex items-center gap-2">
+                               <div className="w-1 h-4 bg-orange-500 rounded-full"></div>
+                               教育背景
+                             </h5>
+                             <div className="pl-4 space-y-2">
+                               {parsedContent.educations.map((edu, idx) => (
+                                 <p key={idx} className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                                   • {edu}
+                                 </p>
+                               ))}
+                             </div>
+                           </div>
+                         )}
+
+                         {parsedContent.work_experience && parsedContent.work_experience.length > 0 && (
+                           <div className="space-y-3">
+                             <h5 className="text-sm font-bold text-green-600 dark:text-green-400 flex items-center gap-2">
+                               <div className="w-1 h-4 bg-green-500 rounded-full"></div>
+                               工作经验
+                             </h5>
+                             <div className="pl-4 space-y-4">
+                               {parsedContent.work_experience.map((exp, idx) => (
+                                 <div key={idx} className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap border-l-2 border-green-200 dark:border-green-800 pl-4">
+                                   {exp}
+                                 </div>
+                               ))}
+                             </div>
+                           </div>
+                         )}
+
+                         {resumeData?.target_job && (
+                           <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-white/10">
+                             <h5 className="text-sm font-bold text-gray-600 dark:text-gray-400 flex items-center gap-2">
+                               <div className="w-1 h-4 bg-gray-500 rounded-full"></div>
+                               目标职位
+                             </h5>
+                             <p className="pl-4 text-sm text-gray-700 dark:text-gray-300">
+                               {resumeData.target_job}
+                             </p>
+                           </div>
+                         )}
                        </div>
                     </div>
                   )}
