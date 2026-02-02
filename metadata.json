@@ -1,0 +1,8 @@
+{
+  "name": "JobFlux AI Interviewer",
+  "description": "A world-class AI mock interview platform for developers featuring real-time voice interaction, resume parsing, and deep performance analytics.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
