@@ -7,6 +7,7 @@ import { basicServiceAPIClient } from './api';
  * Request to get upload presigned URL
  */
 export interface FileUploadRequest {
+    file_type: number
     file_name: string;
     content_type: string;
 }
@@ -131,7 +132,7 @@ export class FileService {
      * @returns void
      */
     async finalizeUpload(fileId: string): Promise<void> {
-        await basicServiceAPIClient.post<void>('/finalize', { file_id: fileId });
+        await basicServiceAPIClient.post<void>('/files/finalize', { file_id: Number(fileId) });
     }
 
     /**
@@ -160,11 +161,13 @@ export class FileService {
      * @returns File upload result with file_id
      */
     async uploadFile(
+        fileType: number,
         file: File,
         onProgress?: UploadProgressCallback
     ): Promise<FileUploadResult> {
         // Step 1: Get presigned upload URL
         const uploadResponse = await this.getUploadURL({
+            file_type: fileType,
             file_name: file.name,
             content_type: file.type,
         });
@@ -214,10 +217,11 @@ export class FileService {
      * @returns File upload result
      */
     async uploadWithProgress(
+        fileType: number,
         file: File,
         onProgress: UploadProgressCallback
     ): Promise<FileUploadResult> {
-        return await this.uploadFile(file, onProgress);
+        return await this.uploadFile(fileType, file, onProgress);
     }
 }
 

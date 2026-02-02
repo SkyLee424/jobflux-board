@@ -22,6 +22,7 @@ export interface InterviewConfig {
   resumeFileName?: string;
   resumeFileType?: string;
   resumeFileData?: string; // Base64 data for visual preview or download
+  resumeFileId?: string; // File ID from jobflux-service for resume parsing
   resumePdfData?: string; // Legacy field, kept for compatibility if needed, but preferred to use resumeFileData
 }
 

@@ -3,7 +3,7 @@ import React, { useState, useRef } from 'react';
 import { ChevronLeft, User, Mail, FileText, Upload, CheckCircle2, AlertCircle, Eye, RefreshCw, Terminal, FileCode, Download, Info, Briefcase, Code2, GraduationCap } from 'lucide-react';
 import { useTranslation } from '../App';
 import { User as UserType, InterviewConfig } from '../types';
-import { GoogleGenAI } from '@google/genai';
+import { fileService } from '../services/file';
 
 interface ProfileProps {
   user: UserType;
@@ -22,7 +22,8 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
   const [resumeFileName, setResumeFileName] = useState(config.resumeFileName || '');
   const [resumeFileType, setResumeFileType] = useState(config.resumeFileType || '');
   const [resumeFileData, setResumeFileData] = useState(config.resumeFileData || '');
-  const [isParsing, setIsParsing] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
   const [showPreview, setShowPreview] = useState(!!config.resumeFileData || !!config.resumeText);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -41,13 +42,35 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // Validate file type
+    const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    const isPDF = file.type === 'application/pdf' || file.name.endsWith('.pdf');
+    const isDOCX = file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || file.name.endsWith('.docx');
+    
+    if (!isPDF && !isDOCX) {
+      setError(t.invalidFileType || '仅支持 PDF 和 DOCX 格式');
+      return;
+    }
+
+    // Validate file size (max 10MB)
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      setError(t.fileTooLarge || '文件大小不能超过 10MB');
+      return;
+    }
+
     setError(null);
-    setIsParsing(true);
+    setIsUploading(true);
+    setUploadProgress(0);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-      const reader = new FileReader();
+      // Upload file using FileService
+      const result = await fileService.uploadWithProgress(1, file, (progress) => {
+        setUploadProgress(Math.round(progress));
+      });
 
+      // Read file as base64 for preview
+      const reader = new FileReader();
       const base64Promise = new Promise<string>((resolve, reject) => {
         reader.onload = () => {
           const base64 = (reader.result as string).split(',')[1];
@@ -59,53 +82,29 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
 
       const base64Data = await base64Promise;
 
-      let mimeType = file.type;
-      if (!mimeType) {
-        if (file.name.endsWith('.docx')) mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-        else if (file.name.endsWith('.pdf')) mimeType = 'application/pdf';
-      }
+      // Update state with file information
+      const meta = {
+        resumeFileName: file.name,
+        resumeFileType: file.type || (file.name.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        resumeFileData: base64Data
+      };
 
-      // Enhanced prompt to extract structured data
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: {
-          parts: [
-            { inlineData: { data: base64Data, mimeType: mimeType || 'application/pdf' } },
-            { text: `You are an elite technical recruiter and CV specialist. Parse this resume and provide a high-fidelity structured Markdown summary.
-                     
-                     Focus on:
-                     1. **Candidate Profile**: Core identity and strengths.
-                     2. **Work History**: Company, Role, Dates, and specifically technical achievements (use metrics where found).
-                     3. **Project Portfolio**: Detailed project breakdown - tech stack used, complexity handled, and specific features implemented.
-                     4. **Skill Matrix**: Group skills by category (Languages, Frameworks, Infrastructure, Tools).
-                     5. **Educational Context**.
+      setResumeFileName(file.name);
+      setResumeFileType(meta.resumeFileType);
+      setResumeFileData(base64Data);
+      
+      // Store file_id for later use (e.g., resume parsing)
+      const fileIdText = `文件已上传 (ID: ${result.file_id})`;
+      setResumeText(fileIdText);
+      onUpdateResume(fileIdText, { ...meta, resumeFileId: result.file_id });
+      setShowPreview(true);
 
-                     Use clear Markdown headers (##, ###). Ensure technical jargon is preserved accurately. This output will directly feed into an AI-led mock interview session.` }
-          ]
-        }
-      });
-
-      const extractedText = response.text || "";
-      if (extractedText) {
-        const meta = {
-          resumeFileName: file.name,
-          resumeFileType: mimeType,
-          resumeFileData: base64Data
-        };
-        setResumeText(extractedText);
-        setResumeFileName(file.name);
-        setResumeFileType(mimeType);
-        setResumeFileData(base64Data);
-        onUpdateResume(extractedText, meta);
-        setShowPreview(true);
-      } else {
-        throw new Error("No text extracted");
-      }
     } catch (err) {
-      console.error(err);
-      setError(t.parsingError);
+      console.error('File upload error:', err);
+      setError(err instanceof Error ? err.message : t.uploadError || '文件上传失败，请重试');
     } finally {
-      setIsParsing(false);
+      setIsUploading(false);
+      setUploadProgress(0);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
@@ -251,7 +250,7 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
 
             <div 
               onClick={() => fileInputRef.current?.click()}
-              className={`relative border-2 border-dashed rounded-[2rem] p-12 flex flex-col items-center justify-center text-center transition-all cursor-pointer group hover:border-blue-500 hover:bg-blue-50/10 dark:hover:bg-blue-500/5 ${isParsing ? 'opacity-50 pointer-events-none' : 'border-gray-300 dark:border-white/10 bg-gray-50/50 dark:bg-black/20'}`}
+              className={`relative border-2 border-dashed rounded-[2rem] p-12 flex flex-col items-center justify-center text-center transition-all cursor-pointer group hover:border-blue-500 hover:bg-blue-50/10 dark:hover:bg-blue-500/5 ${isUploading ? 'opacity-50 pointer-events-none' : 'border-gray-300 dark:border-white/10 bg-gray-50/50 dark:bg-black/20'}`}
             >
               <input 
                 type="file" 
@@ -261,18 +260,21 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
                 className="hidden"
               />
               
-              {isParsing ? (
+              {isUploading ? (
                 <div className="space-y-6 flex flex-col items-center">
                   <div className="relative">
                     <div className="absolute inset-0 rounded-full border-4 border-blue-500/20 border-t-blue-500 animate-spin"></div>
                     <RefreshCw className="w-16 h-16 text-blue-500 p-3" />
                   </div>
                   <div className="text-center">
-                    <p className="text-lg font-bold dark:text-white">{t.parsing}</p>
-                    <p className="text-sm text-gray-400 font-medium mt-1">{t.geminiParsing}</p>
+                    <p className="text-lg font-bold dark:text-white">{t.uploading || '上传中'}</p>
+                    <p className="text-sm text-gray-400 font-medium mt-1">{uploadProgress}%</p>
                   </div>
-                  <div className="w-full max-w-xs bg-gray-200 dark:bg-white/10 h-1 rounded-full overflow-hidden mt-4">
-                    <div className="bg-blue-500 h-full w-1/2 animate-[shimmer_1.5s_infinite] origin-left"></div>
+                  <div className="w-full max-w-xs bg-gray-200 dark:bg-white/10 h-2 rounded-full overflow-hidden mt-4">
+                    <div 
+                      className="bg-blue-500 h-full transition-all duration-300 ease-out"
+                      style={{ width: `${uploadProgress}%` }}
+                    ></div>
                   </div>
                 </div>
               ) : (
@@ -287,6 +289,7 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
                   <div className="flex items-center justify-center gap-4 text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-gray-600 pt-4">
                     <span className="px-3 py-1 border border-gray-200 dark:border-white/5 rounded-lg">PDF</span>
                     <span className="px-3 py-1 border border-gray-200 dark:border-white/5 rounded-lg">DOCX</span>
+                    <span className="px-3 py-1 border border-gray-200 dark:border-white/5 rounded-lg text-gray-300 dark:text-gray-700">MAX 10MB</span>
                   </div>
                 </div>
               )}
@@ -348,7 +351,7 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
                     <div className="bg-white dark:bg-black/40 p-8 rounded-[2rem] border border-gray-200 dark:border-white/10">
                        <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-6 flex items-center gap-2">
                           <Terminal className="w-3 h-3" />
-                          {t.extractedText} (Structured Analysis)
+                          {t.extractedText}
                        </h4>
                        <div className="max-h-[800px] overflow-y-auto pr-4 custom-scrollbar">
                          <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap text-gray-700 dark:text-gray-300 font-medium">
