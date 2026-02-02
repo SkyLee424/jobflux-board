@@ -33,6 +33,7 @@ const DEFAULT_CONFIG: InterviewConfig = {
   preference: InterviewPreference.BALANCED,
   isStressMode: false,
   jobDescription: '',
+  resumeId: undefined,
   resumeText: '',
   resumeFileName: '',
   resumeFileType: '',

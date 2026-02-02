@@ -54,8 +54,8 @@ describe('FileService', () => {
 
             await fileService.finalizeUpload('123');
 
-            expect(basicServiceAPIClient.post).toHaveBeenCalledWith('/finalize', {
-                file_id: '123',
+            expect(basicServiceAPIClient.post).toHaveBeenCalledWith('/files/finalize', {
+                file_id: 123,
             });
         });
     });
@@ -214,7 +214,7 @@ describe('FileService', () => {
 
             global.XMLHttpRequest = vi.fn(() => mockXHR) as any;
 
-            const result = await fileService.uploadFile(mockFile);
+            const result = await fileService.uploadFile(1, mockFile);
 
             expect(result).toEqual({
                 file_id: '123',
@@ -224,12 +224,13 @@ describe('FileService', () => {
 
             // Verify all steps were called
             expect(basicServiceAPIClient.post).toHaveBeenCalledWith('/files', {
+                file_type: 1,
                 file_name: 'test.pdf',
                 content_type: 'application/pdf',
             });
 
-            expect(basicServiceAPIClient.post).toHaveBeenCalledWith('/finalize', {
-                file_id: '123',
+            expect(basicServiceAPIClient.post).toHaveBeenCalledWith('/files/finalize', {
+                file_id: 123,
             });
         });
     });

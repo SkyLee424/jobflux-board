@@ -18,7 +18,9 @@ export interface InterviewConfig {
   preference: InterviewPreference;
   isStressMode: boolean;
   jobDescription: string;
-  resumeText: string;
+  // Resume data - use resume_id for API calls instead of full text
+  resumeId?: string; // Resume ID from jobflux-service, used for interview creation
+  resumeText: string; // Formatted resume text for display purposes only
   resumeFileName?: string;
   resumeFileType?: string;
   resumeFileData?: string; // Base64 data for visual preview or download

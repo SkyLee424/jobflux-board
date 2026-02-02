@@ -46,6 +46,35 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
           setParsedContent(content);
         }
 
+        // Load resume file for preview if available
+        if (data.resume_file_id) {
+          try {
+            // Get file metadata to know the file type
+            const metadata = await fileService.getFileMetadata(data.resume_file_id);
+            setResumeFileName(metadata.file_name);
+            setResumeFileType(metadata.content_type);
+
+            // Get download URL for preview
+            const downloadResponse = await fileService.getDownloadURL(data.resume_file_id);
+            
+            // Fetch the file content for preview
+            const response = await fetch(downloadResponse.download_url);
+            if (response.ok) {
+              const blob = await response.blob();
+              const reader = new FileReader();
+              reader.onload = () => {
+                const base64 = (reader.result as string).split(',')[1];
+                setResumeFileData(base64);
+                setShowPreview(true);
+              };
+              reader.readAsDataURL(blob);
+            }
+          } catch (fileErr) {
+            console.error('Failed to load resume file for preview:', fileErr);
+            // File loading failed, but we can still show parsed content
+          }
+        }
+
         // Update parse status based on resume status
         if (data.status === ResumeStatus.PARSING) {
           setParseStatus('parsing');
@@ -92,9 +121,10 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
         const content = resumeService.parseResumeJson(data.resume_json);
         setParsedContent(content);
         
-        // Update parent component with parsed resume text
+        // Update parent component with parsed resume text and resume_id
         const resumeText = formatResumeText(content);
         onUpdateResume(resumeText, {
+          resumeId: data.resume_id, // Store resume_id for API calls
           resumeFileName: resumeFileName,
           resumeFileType: resumeFileType,
           resumeFileData: resumeFileData,
@@ -228,14 +258,33 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
     }
   };
 
-  const handleDownload = () => {
-    if (!resumeFileData || !resumeFileName) return;
-    const link = document.createElement('a');
-    link.href = `data:${resumeFileType};base64,${resumeFileData}`;
-    link.download = resumeFileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleDownload = async () => {
+    if (!resumeFileName) return;
+
+    try {
+      // If we have resumeData with file_id, use API to get download URL
+      if (resumeData?.resume_file_id) {
+        const downloadResponse = await fileService.getDownloadURL(resumeData.resume_file_id);
+        const link = document.createElement('a');
+        link.href = downloadResponse.download_url;
+        link.download = resumeFileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } 
+      // Fallback to base64 data if available (for newly uploaded files)
+      else if (resumeFileData) {
+        const link = document.createElement('a');
+        link.href = `data:${resumeFileType};base64,${resumeFileData}`;
+        link.download = resumeFileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch (err) {
+      console.error('Failed to download file:', err);
+      setError('文件下载失败，请重试');
+    }
   };
 
   const isPDF = resumeFileType.includes('pdf');
