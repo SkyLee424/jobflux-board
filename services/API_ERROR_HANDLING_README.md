@@ -124,7 +124,7 @@ function App() {
 
 ```typescript
 import { useNotification } from './services/notification';
-import { apiClient, RetryManager } from './services/api';
+import { basicServiceAPIClient, RetryManager } from './services/api';
 
 function MyComponent() {
     const notification = useNotification();
@@ -132,7 +132,7 @@ function MyComponent() {
     const handleLogin = async () => {
         try {
             const result = await RetryManager.withRetry(
-                () => apiClient.post('/users/login', { username, password })
+                () => basicServiceAPIClient.post('/users/login', { username, password })
             );
             notification.success('登录成功！');
         } catch (error) {
@@ -177,7 +177,7 @@ useEffect(() => {
 1. **始终使用 RetryManager 包装网络请求**
 
    ```typescript
-   await RetryManager.withRetry(() => apiClient.get("/data"));
+   await RetryManager.withRetry(() => basicServiceAPIClient.get("/data"));
    ```
 
 2. **使用通知系统提供即时反馈**

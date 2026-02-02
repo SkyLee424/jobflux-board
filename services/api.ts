@@ -1,4 +1,5 @@
 // API Client for jobflux-service integration
+import { getAPIConfig } from './config';
 
 // API Response structure
 export interface ApiResponse<T = any> {
@@ -463,6 +464,22 @@ export class RetryManager {
     }
 }
 
-// Create singleton instances
-export const apiClient = new APIClient();
-export const sseClient = new SSEClient();
+// Get basic service base URL from environment variable or use default
+const getBasicServiceBaseURL = (): string => {
+    return getAPIConfig().basicServiceBaseURL;
+};
+
+// Get cognitive service base URL from environment variable or use default
+const getCognitiveServiceBaseURL = (): string => {
+    return getAPIConfig().cognitiveServiceBaseURL;
+};
+
+// Create singleton instances with configurable base URL
+export const basicServiceAPIClient = new APIClient(getBasicServiceBaseURL());
+export const cognitiveServiceAPIClient = new APIClient(getCognitiveServiceBaseURL());
+export const sseClient = new SSEClient(getCognitiveServiceBaseURL());
+
+// Export factory functions for custom instances
+export const createAPIClient = (baseURL?: string) => new APIClient(baseURL || getBaseURL());
+export const createSSEClient = (baseURL?: string) => new SSEClient(baseURL || getBaseURL());
+

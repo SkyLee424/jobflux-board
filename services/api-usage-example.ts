@@ -1,7 +1,7 @@
 // API Client Usage Examples
 // This file demonstrates how to use the APIClient and SSEClient
 
-import { apiClient, sseClient } from './api';
+import { basicServiceAPIClient, sseClient } from './api';
 
 // ============================================
 // Example 1: User Authentication
@@ -10,7 +10,7 @@ import { apiClient, sseClient } from './api';
 async function loginExample() {
     try {
         // Login request
-        const response = await apiClient.post<{ access_token: string }>(
+        const response = await basicServiceAPIClient.post<{ access_token: string }>(
             '/users/login',
             {
                 username: 'jobflux_user',
@@ -19,7 +19,7 @@ async function loginExample() {
         );
 
         // Save token
-        apiClient.setToken(response.access_token);
+        basicServiceAPIClient.setToken(response.access_token);
         console.log('Login successful!');
     } catch (error) {
         console.error('Login failed:', error);
@@ -33,7 +33,7 @@ async function loginExample() {
 async function getUserProfileExample() {
     try {
         // This request will automatically include the JWT token
-        const profile = await apiClient.get<{
+        const profile = await basicServiceAPIClient.get<{
             user_id: string;
             username: string;
             email: string;
@@ -53,7 +53,7 @@ async function getUserProfileExample() {
 async function uploadFileExample(file: File) {
     try {
         // Step 1: Get presigned upload URL
-        const uploadInfo = await apiClient.post<{
+        const uploadInfo = await basicServiceAPIClient.post<{
             file_id: string;
             upload_url: string;
             expire_in: number;
@@ -72,7 +72,7 @@ async function uploadFileExample(file: File) {
         });
 
         // Step 3: Finalize upload
-        await apiClient.post('/finalize', {
+        await basicServiceAPIClient.post('/finalize', {
             file_id: uploadInfo.file_id,
         });
 
@@ -90,7 +90,7 @@ async function uploadFileExample(file: File) {
 
 async function createInterviewExample() {
     try {
-        const interview = await apiClient.post<{
+        const interview = await basicServiceAPIClient.post<{
             interview_id: string;
             status: number;
         }>('/interviews', {
@@ -113,7 +113,7 @@ async function createInterviewExample() {
 // ============================================
 
 async function interviewChatExample(interviewId: string, audioFileId: string) {
-    const token = apiClient.getToken();
+    const token = basicServiceAPIClient.getToken();
     if (!token) {
         console.error('No authentication token available');
         return;
@@ -151,7 +151,7 @@ async function interviewChatExample(interviewId: string, audioFileId: string) {
 
 async function getInterviewResultsExample(interviewId: string) {
     try {
-        const results = await apiClient.get<{
+        const results = await basicServiceAPIClient.get<{
             status: number;
             interview_type: number;
             is_stress_test: boolean;
@@ -184,7 +184,7 @@ async function requestWithCancellationExample() {
     setTimeout(() => controller.abort(), 5000);
 
     try {
-        const data = await apiClient.get('/some-endpoint', controller.signal);
+        const data = await basicServiceAPIClient.get('/some-endpoint', controller.signal);
         console.log('Data received:', data);
     } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') {
@@ -201,7 +201,7 @@ async function requestWithCancellationExample() {
 
 function logoutExample() {
     // Clear token
-    apiClient.setToken(null);
+    basicServiceAPIClient.setToken(null);
 
     // Disconnect any active SSE connections
     sseClient.disconnect();

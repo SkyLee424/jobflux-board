@@ -1,6 +1,6 @@
 // Example: How to integrate error handling system in the application
 import { useEffect } from 'react';
-import { apiClient, RetryManager } from './api';
+import { basicServiceAPIClient, cognitiveServiceAPIClient, RetryManager } from './api';
 import { useNotification } from './notification';
 
 /**
@@ -14,7 +14,7 @@ export function LoginExample() {
             // Use RetryManager for network resilience
             const response = await RetryManager.withRetry(
                 async () => {
-                    return await apiClient.post('/users/login', {
+                    return await basicServiceAPIClient.post('/users/login', {
                         username,
                         password,
                     });
@@ -27,7 +27,7 @@ export function LoginExample() {
             notification.success('登录成功！');
             
             // Save token
-            apiClient.setToken(response.access_token);
+            basicServiceAPIClient.setToken(response.access_token);
             
             return response;
         } catch (error) {
@@ -77,7 +77,7 @@ export function FileUploadExample() {
     const handleFileUpload = async (file: File) => {
         try {
             // Step 1: Get upload URL
-            const uploadInfo = await apiClient.post('/files', {
+            const uploadInfo = await basicServiceAPIClient.post('/files', {
                 file_name: file.name,
                 content_type: file.type,
             });
@@ -98,7 +98,7 @@ export function FileUploadExample() {
             }
 
             // Step 3: Finalize upload
-            await apiClient.post('/finalize', {
+            await basicServiceAPIClient.post('/finalize', {
                 file_id: uploadInfo.file_id,
             });
 
@@ -124,7 +124,7 @@ export function InterviewExample() {
 
     const startInterview = async (interviewId: string, audioFileId: string) => {
         const { sseClient } = await import('./api');
-        const token = apiClient.getToken();
+        const token = basicServiceAPIClient.getToken();
 
         if (!token) {
             notification.error('请先登录');
@@ -172,7 +172,7 @@ export function ResumeParsingExample() {
     const parseResume = async (fileId: string) => {
         try {
             // Trigger parsing
-            const parseResponse = await apiClient.post('/cognitive/resumes/parse', {
+            const parseResponse = await cognitiveServiceAPIClient.post('/cognitive/resumes/parse', {
                 file_id: fileId,
             });
 
@@ -180,7 +180,7 @@ export function ResumeParsingExample() {
 
             // Poll for parsing status
             const checkStatus = async (): Promise<any> => {
-                const resume = await apiClient.get('/resumes');
+                const resume = await basicServiceAPIClient.get('/resumes');
                 
                 if (resume.status === 1) {
                     // Still parsing, check again after delay
@@ -252,7 +252,7 @@ export function InterviewTerminationExample() {
         }
 
         try {
-            await apiClient.patch(`/interviews/${interviewId}/terminate`);
+            await basicServiceAPIClient.patch(`/interviews/${interviewId}/terminate`);
             notification.success('面试已结束');
         } catch (error) {
             notification.error(

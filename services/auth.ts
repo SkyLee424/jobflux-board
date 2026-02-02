@@ -1,5 +1,5 @@
 // Authentication Service for jobflux-service integration
-import { apiClient } from './api';
+import { basicServiceAPIClient } from './api';
 
 // Authentication request/response types
 export interface RegisterRequest {
@@ -44,11 +44,11 @@ export class AuthService {
      * @returns Authentication response with access token
      */
     async register(userData: RegisterRequest): Promise<AuthResponse> {
-        const response = await apiClient.post<AuthResponse>('/users/register', userData);
+        const response = await basicServiceAPIClient.post<AuthResponse>('/users/register', userData);
 
         // Store token after successful registration
         this.storeToken(response.access_token);
-        apiClient.setToken(response.access_token);
+        basicServiceAPIClient.setToken(response.access_token);
 
         return response;
     }
@@ -59,11 +59,11 @@ export class AuthService {
      * @returns Authentication response with access token
      */
     async login(credentials: LoginRequest): Promise<AuthResponse> {
-        const response = await apiClient.post<AuthResponse>('/users/login', credentials);
+        const response = await basicServiceAPIClient.post<AuthResponse>('/users/login', credentials);
 
         // Store token after successful login
         this.storeToken(response.access_token);
-        apiClient.setToken(response.access_token);
+        basicServiceAPIClient.setToken(response.access_token);
 
         return response;
     }
@@ -73,7 +73,7 @@ export class AuthService {
      * @returns User profile information
      */
     async getProfile(): Promise<UserProfile> {
-        const profile = await apiClient.get<UserProfile>('/users/profile');
+        const profile = await basicServiceAPIClient.get<UserProfile>('/users/profile');
 
         // Cache user profile in localStorage
         this.storeUser(profile);
@@ -87,7 +87,7 @@ export class AuthService {
      * @returns void
      */
     async updateProfile(data: UpdateProfileRequest): Promise<void> {
-        await apiClient.put<void>('/users/profile', data);
+        await basicServiceAPIClient.put<void>('/users/profile', data);
 
         // Refresh user profile after update
         await this.getProfile();
@@ -100,7 +100,7 @@ export class AuthService {
     logout(): void {
         this.clearToken();
         this.clearUser();
-        apiClient.setToken(null);
+        basicServiceAPIClient.setToken(null);
     }
 
     /**
@@ -195,7 +195,7 @@ export class AuthService {
     initialize(): void {
         const token = this.getToken();
         if (token) {
-            apiClient.setToken(token);
+            basicServiceAPIClient.setToken(token);
         }
     }
 }

@@ -94,20 +94,20 @@ sseClient.isConnected(): boolean
 ### 基础使用
 
 ```typescript
-import { apiClient, sseClient } from "./services/api";
+import { basicServiceAPIClient, sseClient } from "./services/api";
 
 // 1. 用户登录
-const loginResponse = await apiClient.post("/users/login", {
+const loginResponse = await basicServiceAPIClient.post("/users/login", {
   username: "user",
   password: "pass",
 });
-apiClient.setToken(loginResponse.access_token);
+basicServiceAPIClient.setToken(loginResponse.access_token);
 
 // 2. 获取用户信息 (自动携带 Token)
-const profile = await apiClient.get("/users/profile");
+const profile = await basicServiceAPIClient.get("/users/profile");
 
 // 3. 创建面试
-const interview = await apiClient.post("/interviews", {
+const interview = await basicServiceAPIClient.post("/interviews", {
   job_description: "后端开发工程师",
   interview_type: 1,
   interview_preference: 2,
@@ -122,7 +122,7 @@ const interview = await apiClient.post("/interviews", {
 await sseClient.startInterviewChat(
   interviewId,
   audioFileId,
-  apiClient.getToken()!,
+  basicServiceAPIClient.getToken()!,
   // 接收数据片段
   (chunk) => {
     console.log("Received:", chunk);
@@ -147,7 +147,7 @@ await sseClient.startInterviewChat(
 const controller = new AbortController();
 
 // 发起请求
-const promise = apiClient.get("/some-endpoint", controller.signal);
+const promise = basicServiceAPIClient.get("/some-endpoint", controller.signal);
 
 // 取消请求
 controller.abort();
@@ -182,10 +182,10 @@ export enum ApiCode {
 ## 认证流程
 
 1. **登录**: 调用 `/users/login` 获取 access_token
-2. **保存 Token**: 使用 `apiClient.setToken()` 保存到 localStorage
+2. **保存 Token**: 使用 `basicServiceAPIClient.setToken()` 保存到 localStorage
 3. **自动注入**: 后续所有请求自动在 Header 中携带 Token
 4. **Token 过期**: 自动触发 `auth:required` 事件，跳转登录页
-5. **登出**: 调用 `apiClient.setToken(null)` 清除 Token
+5. **登出**: 调用 `basicServiceAPIClient.setToken(null)` 清除 Token
 
 ## 事件系统
 
