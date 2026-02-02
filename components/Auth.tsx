@@ -1,8 +1,9 @@
 
 import React, { useState } from 'react';
-import { User, LogIn, Mail, Lock, ChevronLeft } from 'lucide-react';
+import { User, LogIn, Mail, Lock, ChevronLeft, Loader2 } from 'lucide-react';
 import { useTranslation } from '../App';
 import { User as UserType } from '../types';
+import { authService } from '../services/auth';
 
 interface AuthProps {
   onLogin: (user: UserType) => void;
@@ -13,14 +14,93 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
   const { t } = useTranslation();
   const [isLogin, setIsLogin] = useState(true);
   const [form, setForm] = useState({ username: '', password: '', email: '' });
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string>('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Form validation
+  const validateForm = (): boolean => {
+    const errors: Record<string, string> = {};
+
+    // Username validation
+    if (!form.username.trim()) {
+      errors.username = '用户名不能为空';
+    } else if (form.username.length < 3) {
+      errors.username = '用户名至少需要3个字符';
+    }
+
+    // Email validation (only for registration)
+    if (!isLogin) {
+      if (!form.email.trim()) {
+        errors.email = '邮箱不能为空';
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+        errors.email = '请输入有效的邮箱地址';
+      }
+    }
+
+    // Password validation
+    if (!form.password) {
+      errors.password = '密码不能为空';
+    } else if (form.password.length < 6) {
+      errors.password = '密码至少需要6个字符';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Simulate successful auth
-    onLogin({
-      username: form.username || "InterviewMaster",
-      email: form.email || "demo@jobflux.ai",
-    });
+    setError('');
+    setFieldErrors({});
+
+    // Validate form
+    if (!validateForm()) {
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      if (isLogin) {
+        // Login
+        const authResponse = await authService.login({
+          username: form.username,
+          password: form.password,
+        });
+
+        // Get user profile after successful login
+        const userProfile = await authService.getProfile();
+
+        // Call onLogin with user data
+        onLogin({
+          username: userProfile.username,
+          email: userProfile.email,
+        });
+      } else {
+        // Register
+        const authResponse = await authService.register({
+          username: form.username,
+          email: form.email,
+          password: form.password,
+        });
+
+        // Get user profile after successful registration
+        const userProfile = await authService.getProfile();
+
+        // Call onLogin with user data
+        onLogin({
+          username: userProfile.username,
+          email: userProfile.email,
+        });
+      }
+    } catch (err) {
+      // Handle error
+      const errorMessage = err instanceof Error ? err.message : '操作失败，请重试';
+      setError(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -48,6 +128,13 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
             {isLogin ? "Welcome back to your elite training." : "Join the top 1% of prepared candidates."}
           </p>
 
+          {/* Global error message */}
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm">
+              {error}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="relative">
               <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -55,10 +142,21 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
                 type="text" 
                 placeholder={t.username}
                 required
-                className="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 focus:border-blue-500 focus:bg-white transition-all outline-none text-sm dark:text-white shadow-sm"
+                disabled={isLoading}
+                className={`w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 dark:bg-black/20 border ${
+                  fieldErrors.username 
+                    ? 'border-red-500 focus:border-red-500' 
+                    : 'border-gray-200 dark:border-white/10 focus:border-blue-500'
+                } focus:bg-white transition-all outline-none text-sm dark:text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed`}
                 value={form.username}
-                onChange={e => setForm({...form, username: e.target.value})}
+                onChange={e => {
+                  setForm({...form, username: e.target.value});
+                  setFieldErrors({...fieldErrors, username: ''});
+                }}
               />
+              {fieldErrors.username && (
+                <p className="mt-1 text-xs text-red-500 dark:text-red-400">{fieldErrors.username}</p>
+              )}
             </div>
             {!isLogin && (
               <div className="relative">
@@ -67,10 +165,21 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
                   type="email" 
                   placeholder="Email"
                   required
-                  className="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 focus:border-blue-500 focus:bg-white transition-all outline-none text-sm dark:text-white shadow-sm"
+                  disabled={isLoading}
+                  className={`w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 dark:bg-black/20 border ${
+                    fieldErrors.email 
+                      ? 'border-red-500 focus:border-red-500' 
+                      : 'border-gray-200 dark:border-white/10 focus:border-blue-500'
+                  } focus:bg-white transition-all outline-none text-sm dark:text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed`}
                   value={form.email}
-                  onChange={e => setForm({...form, email: e.target.value})}
+                  onChange={e => {
+                    setForm({...form, email: e.target.value});
+                    setFieldErrors({...fieldErrors, email: ''});
+                  }}
                 />
+                {fieldErrors.email && (
+                  <p className="mt-1 text-xs text-red-500 dark:text-red-400">{fieldErrors.email}</p>
+                )}
               </div>
             )}
             <div className="relative">
@@ -79,24 +188,43 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
                 type="password" 
                 placeholder={t.password}
                 required
-                className="w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 focus:border-blue-500 focus:bg-white transition-all outline-none text-sm dark:text-white shadow-sm"
+                disabled={isLoading}
+                className={`w-full pl-12 pr-4 py-4 rounded-2xl bg-gray-50 dark:bg-black/20 border ${
+                  fieldErrors.password 
+                    ? 'border-red-500 focus:border-red-500' 
+                    : 'border-gray-200 dark:border-white/10 focus:border-blue-500'
+                } focus:bg-white transition-all outline-none text-sm dark:text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed`}
                 value={form.password}
-                onChange={e => setForm({...form, password: e.target.value})}
+                onChange={e => {
+                  setForm({...form, password: e.target.value});
+                  setFieldErrors({...fieldErrors, password: ''});
+                }}
               />
+              {fieldErrors.password && (
+                <p className="mt-1 text-xs text-red-500 dark:text-red-400">{fieldErrors.password}</p>
+              )}
             </div>
 
             <button 
               type="submit"
-              className="w-full bg-black dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-gray-200 dark:shadow-none mt-4"
+              disabled={isLoading}
+              className="w-full bg-black dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-gray-200 dark:shadow-none mt-4 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2"
             >
-              {isLogin ? t.login : t.register}
+              {isLoading && <Loader2 className="w-5 h-5 animate-spin" />}
+              {isLoading ? (isLogin ? '登录中...' : '注册中...') : (isLogin ? t.login : t.register)}
             </button>
           </form>
 
           <div className="mt-8 pt-8 border-t border-gray-100 dark:border-white/10 text-center">
             <button 
-              onClick={() => setIsLogin(!isLogin)}
-              className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
+              onClick={() => {
+                setIsLogin(!isLogin);
+                setError('');
+                setFieldErrors({});
+                setForm({ username: '', password: '', email: '' });
+              }}
+              disabled={isLoading}
+              className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLogin ? "Need an account? Sign up" : "Already have an account? Log in"}
             </button>
