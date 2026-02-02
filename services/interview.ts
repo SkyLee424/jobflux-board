@@ -1,0 +1,125 @@
+// Interview Service for jobflux-service integration
+import { basicServiceAPIClient } from './api';
+
+// Interview request/response types
+export interface InterviewCreateRequest {
+    job_description: string;
+    interview_type: number; // 1: Tech, 2: HR
+    interview_preference: number; // 1: 基础, 2: 实战, 3: 综合
+    is_stress_test: number; // 0: 否, 1: 是
+}
+
+export interface InterviewResponse {
+    interview_id: string;
+    status: number; // 1: 进行中, 2: 已完成, 3: 已中断
+}
+
+export interface DimensionScore {
+    dimension_id: number;
+    score: number;
+}
+
+export interface InterviewResult {
+    status: number;
+    interview_type: number;
+    is_stress_test: boolean;
+    overall_feedback: string;
+    strengths: string[];
+    weaknesses: string[];
+    improvement_suggestions: string[];
+    radar_data_snapshot: DimensionScore[];
+}
+
+export interface InterviewHistoryItem {
+    interview_id: string;
+    interview_type: number;
+    is_stress_test: boolean;
+    status: number;
+    created_at: string;
+    overall_feedback: string;
+    radar_data_snapshot: DimensionScore[] | null;
+}
+
+export interface InterviewHistoryResponse {
+    total: number;
+    list: InterviewHistoryItem[];
+}
+
+export interface PaginationParams {
+    page: number;
+    size: number;
+}
+
+export interface ChatHistoryMessage {
+    role: number; // 1: 面试官 (AI), 2: 候选人 (User)
+    content: string;
+    created_at: string;
+}
+
+export interface ChatHistoryResponse {
+    total: number;
+    list: ChatHistoryMessage[];
+}
+
+/**
+ * InterviewService handles interview session management
+ */
+export class InterviewService {
+    /**
+     * Create a new interview session
+     * @param config - Interview configuration
+     * @returns Interview response with interview_id and status
+     */
+    async createInterview(config: InterviewCreateRequest): Promise<InterviewResponse> {
+        return await basicServiceAPIClient.post<InterviewResponse>('/interviews', config);
+    }
+
+    /**
+     * Terminate an ongoing interview session
+     * @param interviewId - Interview ID to terminate
+     * @returns void
+     */
+    async terminateInterview(interviewId: string): Promise<void> {
+        await basicServiceAPIClient.patch<void>(`/interviews/${interviewId}/terminate`);
+    }
+
+    /**
+     * Get interview results
+     * @param interviewId - Interview ID
+     * @returns Interview result with evaluation metrics
+     */
+    async getInterviewResults(interviewId: string): Promise<InterviewResult> {
+        return await basicServiceAPIClient.get<InterviewResult>(`/interviews/${interviewId}/results`);
+    }
+
+    /**
+     * Get interview history with pagination
+     * @param pagination - Pagination parameters (page, size)
+     * @returns Interview history response with total count and list
+     */
+    async getInterviewHistory(pagination: PaginationParams): Promise<InterviewHistoryResponse> {
+        const { page, size } = pagination;
+        return await basicServiceAPIClient.get<InterviewHistoryResponse>(
+            `/interviews/history?page=${page}&size=${size}`
+        );
+    }
+
+    /**
+     * Get chat history for a specific interview
+     * @param interviewId - Interview ID
+     * @param pagination - Pagination parameters (page, size)
+     * @returns Chat history response with total count and message list
+     */
+    async getChatHistory(
+        interviewId: string,
+        pagination: PaginationParams
+    ): Promise<ChatHistoryResponse> {
+        const { page, size } = pagination;
+        return await basicServiceAPIClient.get<ChatHistoryResponse>(
+            `/interviews/${interviewId}/chat_history?page=${page}&size=${size}`
+        );
+    }
+}
+
+// Create singleton instance
+export const interviewService = new InterviewService();
