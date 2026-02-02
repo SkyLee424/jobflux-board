@@ -480,6 +480,6 @@ export const cognitiveServiceAPIClient = new APIClient(getCognitiveServiceBaseUR
 export const sseClient = new SSEClient(getCognitiveServiceBaseURL());
 
 // Export factory functions for custom instances
-export const createAPIClient = (baseURL?: string) => new APIClient(baseURL || getBaseURL());
-export const createSSEClient = (baseURL?: string) => new SSEClient(baseURL || getBaseURL());
+export const createAPIClient = (baseURL?: string) => new APIClient(baseURL || getBasicServiceBaseURL());
+export const createSSEClient = (baseURL?: string) => new SSEClient(baseURL || getCognitiveServiceBaseURL());
 
