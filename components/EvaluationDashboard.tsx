@@ -1,34 +1,81 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer } from 'recharts';
-import { InterviewResult, EvaluationMetrics } from '../types';
+import { EvaluationMetrics } from '../types';
 import { RADAR_KEYS } from '../constants';
-import { Award, Zap, AlertTriangle, Lightbulb, ChevronLeft, Quote, MessageSquare, Clock, Headphones, Play, Briefcase } from 'lucide-react';
+import { Award, Zap, AlertTriangle, Lightbulb, ChevronLeft, Quote, MessageSquare, Clock, Headphones, Play, Briefcase, Loader2 } from 'lucide-react';
 import { useTranslation } from '../App';
+import { interviewService, InterviewResult, ChatHistoryMessage } from '../services/interview';
 
 interface EvaluationDashboardProps {
-  result: InterviewResult;
+  interviewId: string;
   onBack: () => void;
 }
 
-const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ result, onBack }) => {
+const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ interviewId, onBack }) => {
   const { t, lang } = useTranslation();
+  const [result, setResult] = useState<InterviewResult | null>(null);
+  const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [jobDescription, setJobDescription] = useState<string>('');
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    
+    const loadInterviewData = async () => {
+      try {
+        setIsLoading(true);
+        const [resultData, chatData] = await Promise.all([
+          interviewService.getInterviewResults(interviewId),
+          interviewService.getChatHistory(interviewId, { page: 1, size: 100 })
+        ]);
+        setResult(resultData);
+        setChatHistory(chatData.list);
+        // Job description would need to be stored separately or retrieved from interview config
+        // For now, we'll leave it empty as the API doesn't return it in results
+      } catch (error) {
+        console.error('Failed to load interview data:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    loadInterviewData();
+  }, [interviewId]);
+
+  if (isLoading || !result) {
+    return (
+      <div className="w-full max-w-7xl mx-auto py-10 px-6 md:px-10 flex items-center justify-center min-h-screen">
+        <Loader2 className="w-12 h-12 animate-spin text-blue-500" />
+      </div>
+    );
+  }
+
+  // Convert API dimension scores to EvaluationMetrics format
+  const convertToMetrics = (radarData: Array<{ dimension_id: number; score: number }>): EvaluationMetrics => {
+    const metrics: any = { details: {} };
+    radarData.forEach(item => {
+      const dimensionKey = RADAR_KEYS[item.dimension_id - 1]?.key;
+      if (dimensionKey) {
+        metrics[dimensionKey] = item.score;
+      }
+    });
+    return metrics as EvaluationMetrics;
+  };
+
+  const metrics = convertToMetrics(result.radar_data_snapshot);
   
   const radarData = RADAR_KEYS.map(rk => ({
     subject: t[rk.key as keyof typeof t] || rk.label,
-    A: result.metrics[rk.key as keyof EvaluationMetrics] as number,
+    A: metrics[rk.key as keyof EvaluationMetrics] as number,
     fullMark: 10,
   }));
 
   const getGrade = (score: number) => {
-    if (score >= 9) return 'S';
-    if (score >= 7.5) return 'A';
-    if (score >= 6) return 'B';
-    if (score >= 4.5) return 'C';
+    if (score >= 90) return 'S';
+    if (score >= 80) return 'A';
+    if (score >= 70) return 'B';
+    if (score >= 60) return 'C';
     return 'D';
   };
 
@@ -62,19 +109,21 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ result, onBac
       </div>
 
       {/* Target Job Description Card */}
-      <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2.5rem] p-8 md:p-10 shadow-md">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-200 dark:border-none flex items-center justify-center">
-            <Briefcase className="w-5 h-5 text-blue-500" />
+      {result.interview_jd && (
+        <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2.5rem] p-8 md:p-10 shadow-md">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-200 dark:border-none flex items-center justify-center">
+              <Briefcase className="w-5 h-5 text-blue-500" />
+            </div>
+            <h3 className="text-xl font-bold dark:text-white uppercase tracking-wider">{t.jobDescription}</h3>
           </div>
-          <h3 className="text-xl font-bold dark:text-white uppercase tracking-wider">{t.jobDescription}</h3>
+          <div className="max-h-48 overflow-y-auto pr-4 custom-scrollbar">
+            <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-medium whitespace-pre-wrap">
+              {result.interview_jd}
+            </p>
+          </div>
         </div>
-        <div className="max-h-48 overflow-y-auto pr-4 custom-scrollbar">
-          <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-medium whitespace-pre-wrap">
-            {result.config.jobDescription || "No job description provided for this session."}
-          </p>
-        </div>
-      </div>
+      )}
 
       <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2.5rem] p-8 md:p-10 shadow-md">
         <div className="flex flex-col lg:flex-row items-center gap-12">
@@ -100,7 +149,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ result, onBac
           </div>
           <div className="w-full lg:w-80 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-col gap-3">
             {RADAR_KEYS.map(rk => {
-              const score = result.metrics[rk.key as keyof EvaluationMetrics] as number;
+              const score = metrics[rk.key as keyof EvaluationMetrics] as number;
               const grade = getGrade(score);
               return (
                 <div key={rk.key} className="flex items-center justify-between p-4 rounded-2xl bg-gray-50/50 dark:bg-white/5 border border-gray-200 dark:border-white/5 transition-transform hover:scale-[1.02] shadow-sm">
@@ -127,7 +176,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ result, onBac
             <h3 className="text-2xl font-bold tracking-tight">{t.comprehensiveEvaluation}</h3>
           </div>
           <p className="text-xl md:text-2xl font-light leading-relaxed text-indigo-50">
-            "{result.overallFeedback}"
+            "{result.overall_feedback}"
           </p>
         </div>
       </div>
@@ -141,12 +190,16 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ result, onBac
             {t.strengths}
           </h3>
           <ul className="space-y-5">
-            {result.strengths.map((s, i) => (
-              <li key={i} className="flex gap-4 text-gray-700 dark:text-gray-300 items-start">
-                <div className="w-6 h-6 rounded-full bg-green-500/10 flex-shrink-0 flex items-center justify-center text-green-500 font-bold text-xs mt-0.5 shadow-sm border border-green-200 dark:border-none">✓</div>
-                <span className="leading-relaxed font-medium">{s}</span>
-              </li>
-            ))}
+            {result.strengths && result.strengths.length > 0 ? (
+              result.strengths.map((s, i) => (
+                <li key={i} className="flex gap-4 text-gray-700 dark:text-gray-300 items-start">
+                  <div className="w-6 h-6 rounded-full bg-green-500/10 flex-shrink-0 flex items-center justify-center text-green-500 font-bold text-xs mt-0.5 shadow-sm border border-green-200 dark:border-none">✓</div>
+                  <span className="leading-relaxed font-medium">{s}</span>
+                </li>
+              ))
+            ) : (
+              <li className="text-gray-400 italic">No strengths recorded yet.</li>
+            )}
           </ul>
         </div>
 
@@ -158,12 +211,16 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ result, onBac
             {t.weaknesses}
           </h3>
           <ul className="space-y-5">
-            {result.weaknesses.map((w, i) => (
-              <li key={i} className="flex gap-4 text-gray-700 dark:text-gray-300 items-start">
-                <div className="w-6 h-6 rounded-full bg-orange-500/10 flex-shrink-0 flex items-center justify-center text-orange-500 font-bold text-xs mt-0.5 shadow-sm border border-orange-200 dark:border-none">!</div>
-                <span className="leading-relaxed font-medium">{w}</span>
-              </li>
-            ))}
+            {result.weaknesses && result.weaknesses.length > 0 ? (
+              result.weaknesses.map((w, i) => (
+                <li key={i} className="flex gap-4 text-gray-700 dark:text-gray-300 items-start">
+                  <div className="w-6 h-6 rounded-full bg-orange-500/10 flex-shrink-0 flex items-center justify-center text-orange-500 font-bold text-xs mt-0.5 shadow-sm border border-orange-200 dark:border-none">!</div>
+                  <span className="leading-relaxed font-medium">{w}</span>
+                </li>
+              ))
+            ) : (
+              <li className="text-gray-400 italic">No weaknesses recorded yet.</li>
+            )}
           </ul>
         </div>
       </div>
@@ -174,14 +231,20 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ result, onBac
           {t.improvementPlan}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {result.suggestions.map((s, i) => (
-            <div key={i} className="bg-white dark:bg-black/40 p-6 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm hover:border-blue-500 dark:hover:border-blue-400 transition-colors group">
-               <div className="flex gap-4">
-                  <span className="text-blue-500 font-black text-2xl opacity-20 group-hover:opacity-100 transition-opacity">{(i + 1).toString().padStart(2, '0')}</span>
-                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed font-medium">{s}</p>
-               </div>
+          {result.improvement_suggestions && result.improvement_suggestions.length > 0 ? (
+            result.improvement_suggestions.map((s, i) => (
+              <div key={i} className="bg-white dark:bg-black/40 p-6 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm hover:border-blue-500 dark:hover:border-blue-400 transition-colors group">
+                 <div className="flex gap-4">
+                    <span className="text-blue-500 font-black text-2xl opacity-20 group-hover:opacity-100 transition-opacity">{(i + 1).toString().padStart(2, '0')}</span>
+                    <p className="text-gray-700 dark:text-gray-300 leading-relaxed font-medium">{s}</p>
+                 </div>
+              </div>
+            ))
+          ) : (
+            <div className="col-span-full text-center text-gray-400 italic py-8">
+              No improvement suggestions available yet.
             </div>
-          ))}
+          )}
         </div>
       </div>
 
@@ -203,37 +266,44 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ result, onBac
         </div>
 
         <div className="space-y-8 max-w-5xl mx-auto">
-          {result.history && result.history.length > 0 ? (
-            result.history.map((msg, idx) => (
-              <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} gap-2`}>
+          {chatHistory && chatHistory.length > 0 ? (
+            chatHistory.map((msg, idx) => (
+              <div key={idx} className={`flex flex-col ${msg.role === 1 ? 'items-end' : 'items-start'} gap-2`}>
                 <div className="flex items-center gap-2 mb-1 px-2">
                   <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-                    {msg.role === 'assistant' ? t.interviewer : t.you}
+                    {msg.role === 1 ? t.you : t.interviewer}
                   </span>
                   <div className="w-1 h-1 rounded-full bg-gray-300 dark:bg-white/20"></div>
                   <Clock className="w-3 h-3 text-gray-300" />
                   <span className="text-[10px] font-bold text-gray-300">
-                    {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
 
-                {msg.role === 'user' ? (
-                  <div className="bg-blue-600 text-white p-4 pr-12 rounded-2xl rounded-tr-none shadow-lg shadow-blue-500/20 flex items-center gap-5 min-w-[200px] sm:min-w-[300px] group cursor-pointer hover:bg-blue-500 transition-colors">
-                     <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <Play className="w-5 h-5 fill-current" />
-                     </div>
-                     <div className="flex-1 space-y-1">
-                        <div className="flex items-end gap-1 h-6">
-                           {[1,2,3,4,3,2,3,4,5,6,5,4,3,4,5,4,3,2,1].map((h, i) => (
-                             <div key={i} className="flex-1 bg-white/40 rounded-full" style={{ height: `${h * 15}%` }}></div>
-                           ))}
-                        </div>
-                        <div className="flex justify-between items-center text-[10px] font-bold opacity-60">
-                           <span>0:14</span>
-                           <span>{t.voiceRecord}</span>
-                        </div>
-                     </div>
-                  </div>
+                {msg.role === 1 ? (
+                  // User message - check if it's an audio URL
+                  msg.content.startsWith('http') ? (
+                    <div className="bg-blue-600 text-white p-4 pr-12 rounded-2xl rounded-tr-none shadow-lg shadow-blue-500/20 flex items-center gap-5 min-w-[200px] sm:min-w-[300px] group cursor-pointer hover:bg-blue-500 transition-colors">
+                       <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                          <Play className="w-5 h-5 fill-current" />
+                       </div>
+                       <div className="flex-1 space-y-1">
+                          <div className="flex items-end gap-1 h-6">
+                             {[1,2,3,4,3,2,3,4,5,6,5,4,3,4,5,4,3,2,1].map((h, i) => (
+                               <div key={i} className="flex-1 bg-white/40 rounded-full" style={{ height: `${h * 15}%` }}></div>
+                             ))}
+                          </div>
+                          <div className="flex justify-between items-center text-[10px] font-bold opacity-60">
+                             <span>Audio</span>
+                             <span>{t.voiceRecord}</span>
+                          </div>
+                       </div>
+                    </div>
+                  ) : (
+                    <div className="bg-blue-600 text-white p-6 rounded-2xl rounded-tr-none shadow-lg shadow-blue-500/20 max-w-[90%] md:max-w-[80%] leading-relaxed text-sm font-medium">
+                      {msg.content}
+                    </div>
+                  )
                 ) : (
                   <div className="bg-gray-100 dark:bg-white/5 text-gray-800 dark:text-gray-200 p-6 rounded-2xl rounded-tl-none border border-gray-200 dark:border-white/10 shadow-sm max-w-[90%] md:max-w-[80%] leading-relaxed text-sm font-medium">
                     {msg.content}

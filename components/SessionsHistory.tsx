@@ -1,8 +1,9 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { ChevronLeft, History, Clock, Zap, ChevronRight, ArrowDownWideNarrow, ArrowUpWideNarrow, Filter, Target, ShieldAlert, Cpu, ChevronDown, Check } from 'lucide-react';
-import { InterviewResult, InterviewType, InterviewPreference } from '../types';
+import { ChevronLeft, History, Clock, Zap, ChevronRight, ArrowDownWideNarrow, ArrowUpWideNarrow, Filter, Target, ShieldAlert, Cpu, ChevronDown, Check, Loader2 } from 'lucide-react';
+import { InterviewType, InterviewPreference } from '../types';
 import { useTranslation } from '../App';
+import { interviewService, InterviewHistoryItem } from '../services/interview';
 
 interface DropdownProps {
   value: string;
@@ -69,51 +70,139 @@ const CustomDropdown: React.FC<DropdownProps> = ({ value, options, onChange, ico
 };
 
 interface SessionsHistoryProps {
-  history: InterviewResult[];
   onBack: () => void;
-  onViewResult: (result: InterviewResult) => void;
+  onViewResult: (interviewId: string) => void;
 }
 
-const SessionsHistory: React.FC<SessionsHistoryProps> = ({ history, onBack, onViewResult }) => {
+const SessionsHistory: React.FC<SessionsHistoryProps> = ({ onBack, onViewResult }) => {
   const { t } = useTranslation();
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
-  const [itemsToShow, setItemsToShow] = useState(10);
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>(() => {
+    const saved = localStorage.getItem('jobflux-sessions-sort');
+    return (saved as 'desc' | 'asc') || 'desc';
+  });
+  const [history, setHistory] = useState<InterviewHistoryItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 10;
   
-  // Filter states
-  const [filterType, setFilterType] = useState<string>('All');
-  const [filterPreference, setFilterPreference] = useState<string>('All');
-  const [filterStress, setFilterStress] = useState<string>('All');
+  // Filter states - restore from localStorage
+  const [filterType, setFilterType] = useState<string>(() => {
+    return localStorage.getItem('jobflux-sessions-filter-type') || 'All';
+  });
+  const [filterPreference, setFilterPreference] = useState<string>(() => {
+    return localStorage.getItem('jobflux-sessions-filter-preference') || 'All';
+  });
+  const [filterStress, setFilterStress] = useState<string>(() => {
+    return localStorage.getItem('jobflux-sessions-filter-stress') || 'All';
+  });
+
+  // Load interview history on mount
+  useEffect(() => {
+    const loadHistory = async () => {
+      try {
+        setIsLoading(true);
+        const response = await interviewService.getInterviewHistory({ page: 1, size: pageSize });
+        setHistory(response.list);
+        setTotalCount(response.total);
+        setCurrentPage(1);
+      } catch (error) {
+        console.error('Failed to load interview history:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    loadHistory();
+
+    // Restore scroll position
+    const savedScrollPosition = localStorage.getItem('jobflux-sessions-scroll');
+    if (savedScrollPosition) {
+      setTimeout(() => {
+        window.scrollTo(0, parseInt(savedScrollPosition, 10));
+      }, 100);
+    }
+
+    // Save scroll position before unmount
+    return () => {
+      localStorage.setItem('jobflux-sessions-scroll', window.scrollY.toString());
+    };
+  }, []);
+
+  // Save filter states to localStorage
+  useEffect(() => {
+    localStorage.setItem('jobflux-sessions-sort', sortOrder);
+  }, [sortOrder]);
+
+  useEffect(() => {
+    localStorage.setItem('jobflux-sessions-filter-type', filterType);
+  }, [filterType]);
+
+  useEffect(() => {
+    localStorage.setItem('jobflux-sessions-filter-preference', filterPreference);
+  }, [filterPreference]);
+
+  useEffect(() => {
+    localStorage.setItem('jobflux-sessions-filter-stress', filterStress);
+  }, [filterStress]);
+
+  // Map interview_type number to InterviewType enum
+  const getInterviewType = (type: number): string => {
+    return type === 1 ? 'Technical' : 'HR';
+  };
+
+  // Map interview_preference number to InterviewPreference enum 
+  const getInterviewPreference = (preference: number): string => {
+    switch (preference) {
+      case 1: return 'Base';
+      case 2: return 'Project-based';
+      case 3: return 'Balanced';
+      default: return 'Balanced';
+    }
+  };
 
   const filteredAndSortedHistory = useMemo(() => {
     let result = [...history];
 
     // Apply Filters
     if (filterType !== 'All') {
-      result = result.filter(h => h.config.type === filterType);
+      const typeNum = filterType === 'Technical' ? 1 : 2;
+      result = result.filter(h => h.interview_type === typeNum);
     }
     if (filterPreference !== 'All') {
-      result = result.filter(h => h.config.preference === filterPreference);
+      const referenceNum = filterPreference === 'Base' ? 1 : filterPreference === 'Project-based' ? 2 : 3;
+      result = result.filter(h => h.interview_preference === referenceNum);
     }
     if (filterStress !== 'All') {
       const isStress = filterStress === 'Stress';
-      result = result.filter(h => h.config.isStressMode === isStress);
+      result = result.filter(h => h.is_stress_test === isStress);
     }
 
     // Apply Sorting
     result.sort((a, b) => {
-      const dateA = new Date(a.date).getTime();
-      const dateB = new Date(b.date).getTime();
+      const dateA = new Date(a.created_at).getTime();
+      const dateB = new Date(b.created_at).getTime();
       return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
     });
 
     return result;
   }, [history, sortOrder, filterType, filterPreference, filterStress]);
 
-  const displayedHistory = filteredAndSortedHistory.slice(0, itemsToShow);
-  const hasMore = itemsToShow < filteredAndSortedHistory.length;
+  const displayedHistory = filteredAndSortedHistory;
+  const hasMore = history.length < totalCount;
 
-  const handleLoadMore = () => {
-    setItemsToShow(prev => prev + 10);
+  const handleLoadMore = async () => {
+    try {
+      setIsLoadingMore(true);
+      const nextPage = currentPage + 1;
+      const response = await interviewService.getInterviewHistory({ page: nextPage, size: pageSize });
+      setHistory(prev => [...prev, ...response.list]);
+      setCurrentPage(nextPage);
+    } catch (error) {
+      console.error('Failed to load more interviews:', error);
+    } finally {
+      setIsLoadingMore(false);
+    }
   };
 
   const typeOptions = [
@@ -211,13 +300,17 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({ history, onBack, onVi
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {displayedHistory.length > 0 ? (
+        {isLoading ? (
+          <div className="col-span-full flex items-center justify-center py-40">
+            <Loader2 className="w-12 h-12 animate-spin text-blue-500" />
+          </div>
+        ) : displayedHistory.length > 0 ? (
           displayedHistory.map((h, index) => (
             <div 
-              key={h.id} 
+              key={h.interview_id} 
               className="group bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2rem] p-8 shadow-md hover:border-blue-500/50 hover:shadow-xl hover:scale-[1.01] transition-all cursor-pointer animate-in fade-in slide-in-from-bottom-4"
               style={{ animationDelay: `${(index % 10) * 50}ms` }}
-              onClick={() => onViewResult(h)}
+              onClick={() => onViewResult(h.interview_id)}
             >
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-4">
@@ -225,37 +318,45 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({ history, onBack, onVi
                     <Zap className="w-6 h-6 text-gray-400 group-hover:text-white transition-colors" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-lg dark:text-white">{h.config.type} Interview</h3>
+                    <h3 className="font-bold text-lg dark:text-white">{getInterviewType(h.interview_type)} Interview</h3>
                     <div className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
                       <Clock className="w-3 h-3" />
-                      {new Date(h.date).toLocaleDateString(undefined, { dateStyle: 'long' })}
+                      {new Date(h.created_at).toLocaleDateString(undefined, { dateStyle: 'long' })}
                       <span className="mx-1 opacity-20">•</span>
-                      {new Date(h.date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(h.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
                     </div>
                   </div>
                 </div>
               </div>
               
               <div className="flex items-center gap-2 mb-6">
-                 <span className="px-3 py-1 bg-gray-50 dark:bg-white/10 rounded-lg text-[9px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-300 border border-gray-100 dark:border-white/5">
-                    {h.config.preference}
-                 </span>
-                 {h.config.isStressMode && (
+                <span className="px-3 py-1 bg-blue-500/10 rounded-lg text-[9px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 border border-blue-500/10">
+                  {getInterviewPreference(h.interview_preference)}
+                </span>
+
+                 {h.is_stress_test && (
                    <span className="px-3 py-1 bg-red-500/10 rounded-lg text-[9px] font-black uppercase tracking-widest text-red-500 border border-red-500/10">
                       Stress Mode
                    </span>
                  )}
+                 <span className={`px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border ${
+                   h.status === 1 ? 'bg-yellow-500/10 text-yellow-500 border-yellow-500/10' :
+                   h.status === 2 ? 'bg-green-500/10 text-green-500 border-green-500/10' :
+                   'bg-gray-500/10 text-gray-500 border-gray-500/10'
+                 }`}>
+                    {h.status === 1 ? 'In Progress' : h.status === 2 ? 'Completed' : 'Terminated'}
+                 </span>
               </div>
 
               <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed font-medium mb-6">
-                {h.overallFeedback}
+                {h.overall_feedback || 'Interview in progress or no feedback available yet.'}
               </p>
 
               <div className="flex items-center justify-between pt-6 border-t border-gray-100 dark:border-white/5">
                  <div className="flex -space-x-2">
-                    {Object.values(h.metrics).slice(0, 3).map((v, i) => (
+                    {h.radar_data_snapshot && h.radar_data_snapshot.slice(0, 3).map((d, i) => (
                       <div key={i} className="w-6 h-6 rounded-full border-2 border-white dark:border-black bg-blue-500/20 text-blue-600 text-[8px] font-black flex items-center justify-center">
-                         {v}
+                         {d.score}
                       </div>
                     ))}
                  </div>
@@ -276,13 +377,21 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({ history, onBack, onVi
         )}
       </div>
 
-      {hasMore && (
+      {hasMore && !isLoading && (
         <div className="flex justify-center pt-8">
            <button 
              onClick={handleLoadMore}
-             className="px-10 py-5 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-xl shadow-gray-200/50 dark:shadow-none active:scale-95"
+             disabled={isLoadingMore}
+             className="px-10 py-5 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-xl shadow-gray-200/50 dark:shadow-none active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-3"
            >
-             {t.loadMore}
+             {isLoadingMore ? (
+               <>
+                 <Loader2 className="w-4 h-4 animate-spin" />
+                 Loading...
+               </>
+             ) : (
+               t.loadMore
+             )}
            </button>
         </div>
       )}

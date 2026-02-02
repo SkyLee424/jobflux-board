@@ -23,6 +23,7 @@ export interface InterviewResult {
     status: number;
     interview_type: number;
     is_stress_test: boolean;
+    interview_jd: string;
     overall_feedback: string;
     strengths: string[];
     weaknesses: string[];

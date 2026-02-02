@@ -5,7 +5,7 @@ export enum InterviewType {
 }
 
 export enum InterviewPreference {
-  TRIVIA = 'Base/Trivia (八股)',
+  TRIVIA = 'Base',
   PROJECT = 'Project-based',
   BALANCED = 'Balanced'
 }

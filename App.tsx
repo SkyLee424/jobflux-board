@@ -55,7 +55,8 @@ const App: React.FC = () => {
     const saved = localStorage.getItem('jobflux-config');
     return saved ? JSON.parse(saved) : DEFAULT_CONFIG;
   });
-  const [activeResult, setActiveResult] = useState<InterviewResult | null>(null);
+  const [activeResult, setActiveResult] = useState<string | null>(null);
+  const [previousPhase, setPreviousPhase] = useState<AppPhase>('DASHBOARD');
 
   const [lang, setLang] = useState<Language>(() => {
     const saved = localStorage.getItem('jobflux-lang') as Language;
@@ -131,21 +132,19 @@ const App: React.FC = () => {
     setPhase('INTERVIEW');
   };
 
-  const handleInterviewFinish = (finalResult: InterviewResult) => {
-    const resultWithMeta = {
-      ...finalResult,
-      id: Math.random().toString(36).substr(2, 9),
-      date: new Date().toISOString(),
-      config: config
-    };
-    setHistory(prev => [resultWithMeta, ...prev]);
-    setActiveResult(resultWithMeta);
+  const handleInterviewFinish = (interviewId: string) => {
+    setActiveResult(interviewId);
     setPhase('EVALUATION');
   };
 
-  const handleViewResult = (res: InterviewResult) => {
-    setActiveResult(res);
+  const handleViewResult = (interviewId: string) => {
+    setPreviousPhase(phase);
+    setActiveResult(interviewId);
     setPhase('EVALUATION');
+  };
+
+  const handleBackFromEvaluation = () => {
+    setPhase(previousPhase === 'SESSIONS_HISTORY' ? 'SESSIONS_HISTORY' : 'DASHBOARD');
   };
 
   const handleGoDashboard = () => setPhase('DASHBOARD');
@@ -214,7 +213,6 @@ const App: React.FC = () => {
             {phase === 'DASHBOARD' && user && (
               <Dashboard 
                 user={user} 
-                history={history} 
                 onStartNew={() => setPhase('SETUP')} 
                 onViewResult={handleViewResult}
                 onViewAllSessions={handleViewAllSessions}
@@ -223,7 +221,6 @@ const App: React.FC = () => {
 
             {phase === 'SESSIONS_HISTORY' && (
               <SessionsHistory 
-                history={history} 
                 onBack={handleGoDashboard} 
                 onViewResult={handleViewResult} 
               />
@@ -247,7 +244,7 @@ const App: React.FC = () => {
             )}
             
             {phase === 'EVALUATION' && activeResult && (
-              <EvaluationDashboard result={activeResult} onBack={handleGoDashboard} />
+              <EvaluationDashboard interviewId={activeResult} onBack={handleBackFromEvaluation} />
             )}
 
             {phase === 'PROFILE' && user && (

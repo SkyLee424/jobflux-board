@@ -36,11 +36,3 @@ export const RADAR_KEYS = [
     subMetrics: ['resilience', 'motivation', 'ethics', 'orientation', 'selfAwareness']
   },
 ];
-
-export const MOCK_HISTORY = [
-  { date: '2024-05-01', score: 72 },
-  { date: '2024-05-15', score: 78 },
-  { date: '2024-06-01', score: 85 },
-  { date: '2024-06-12', score: 82 },
-  { date: '2024-06-25', score: 91 },
-];

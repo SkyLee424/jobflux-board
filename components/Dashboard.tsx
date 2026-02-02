@@ -1,10 +1,11 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
-import { Award, History, ChevronRight, Play, Clock, BarChart3, TrendingUp, ChevronDown, MousePointer2, Target, Zap, ShieldCheck, LayoutGrid, Check } from 'lucide-react';
+import { Award, History, ChevronRight, Play, Clock, BarChart3, TrendingUp, ChevronDown, MousePointer2, Target, Zap, ShieldCheck, LayoutGrid, Check, Loader2 } from 'lucide-react';
 import { InterviewResult, EvaluationMetrics, User } from '../types';
 import { RADAR_KEYS } from '../constants';
 import { useTranslation } from '../App';
+import { interviewService, InterviewHistoryItem } from '../services/interview';
 
 interface DropdownProps {
   value: string;
@@ -69,17 +70,58 @@ const CustomDropdown: React.FC<DropdownProps> = ({ value, options, onChange, cla
 
 interface DashboardProps {
   user: User;
-  history: InterviewResult[];
   onStartNew: () => void;
-  onViewResult: (result: InterviewResult) => void;
+  onViewResult: (interviewId: string) => void;
   onViewAllSessions: () => void;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ user, history, onStartNew, onViewResult, onViewAllSessions }) => {
+const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, onViewAllSessions }) => {
   const { t } = useTranslation();
   const [activeMetric, setActiveMetric] = useState<string>(RADAR_KEYS[0].key);
   const [trendMetric, setTrendMetric] = useState<keyof EvaluationMetrics>('technicalDepth');
   const [timeRange, setTimeRange] = useState<'7d' | '30d'>('7d');
+  const [history, setHistory] = useState<InterviewHistoryItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Load interview history on mount
+  useEffect(() => {
+    const loadHistory = async () => {
+      try {
+        setIsLoading(true);
+        const response = await interviewService.getInterviewHistory({ page: 1, size: 30 });
+        setHistory(response.list);
+      } catch (error) {
+        console.error('Failed to load interview history:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    loadHistory();
+  }, []);
+
+  // Convert API dimension scores to EvaluationMetrics format
+  const convertToMetrics = (radarData: Array<{ dimension_id: number; score: number }> | null): EvaluationMetrics => {
+    if (!radarData || radarData.length === 0) {
+      return {
+        technicalDepth: 0,
+        logicalReasoning: 0,
+        communication: 0,
+        practicalExperience: 0,
+        professionalism: 0,
+        details: {}
+      };
+    }
+
+    const metrics: any = { details: {} };
+    radarData.forEach(item => {
+      const dimensionKey = RADAR_KEYS[item.dimension_id - 1]?.key;
+      if (dimensionKey) {
+        metrics[dimensionKey] = item.score;
+      }
+    });
+
+    return metrics as EvaluationMetrics;
+  };
 
   const aggregate = useMemo(() => {
     if (history.length === 0) {
@@ -94,7 +136,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user, history, onStartNew, onView
     }
     
     const sum = history.reduce((acc, curr) => {
-      const metrics = curr.metrics;
+      if (!curr.radar_data_snapshot) return acc;
+      
+      const metrics = convertToMetrics(curr.radar_data_snapshot);
       const nextAcc = { ...acc };
       RADAR_KEYS.forEach((rk) => {
         const key = rk.key as keyof EvaluationMetrics;
@@ -103,26 +147,17 @@ const Dashboard: React.FC<DashboardProps> = ({ user, history, onStartNew, onView
         }
       });
       
-      if (metrics.details) {
-        Object.entries(metrics.details).forEach(([subKey, val]) => {
-          nextAcc.details[subKey] = (nextAcc.details[subKey] || 0) + val;
-        });
-      }
-      
       return nextAcc;
     }, { 
       technicalDepth: 0, logicalReasoning: 0, communication: 0, practicalExperience: 0, professionalism: 0,
       details: {} 
     } as EvaluationMetrics);
 
-    const count = history.length;
+    const count = history.filter(h => h.radar_data_snapshot).length || 1;
     const result: any = { details: {} };
     RADAR_KEYS.forEach(rk => {
       const val = (sum as any)[rk.key];
       result[rk.key] = (typeof val === 'number' ? val : 0) / count;
-    });
-    Object.entries(sum.details).forEach(([subKey, val]) => {
-      result.details[subKey] = (val as number) / count;
     });
 
     return result as EvaluationMetrics;
@@ -160,11 +195,15 @@ const Dashboard: React.FC<DashboardProps> = ({ user, history, onStartNew, onView
   const trendData = useMemo(() => {
     const limit = timeRange === '7d' ? 7 : 30;
     return history
+      .filter(h => h.radar_data_snapshot)
       .slice(0, limit)
-      .map(h => ({
-        date: new Date(h.date).toLocaleDateString([], { month: 'short', day: 'numeric' }),
-        value: h.metrics[trendMetric],
-      }))
+      .map(h => {
+        const metrics = convertToMetrics(h.radar_data_snapshot);
+        return {
+          date: new Date(h.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' }),
+          value: metrics[trendMetric] || 0,
+        };
+      })
       .reverse();
   }, [history, trendMetric, timeRange]);
 
@@ -363,22 +402,28 @@ const Dashboard: React.FC<DashboardProps> = ({ user, history, onStartNew, onView
               )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {history.length > 0 ? (
+              {isLoading ? (
+                <div className="col-span-full flex items-center justify-center py-16">
+                  <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+                </div>
+              ) : history.length > 0 ? (
                 history.slice(0, 4).map((h) => (
                   <div 
-                    key={h.id} 
+                    key={h.interview_id} 
                     className="flex items-center justify-between p-6 rounded-2xl bg-gray-50/50 dark:bg-black/20 border border-gray-200 dark:border-white/5 hover:border-blue-500/50 hover:bg-white dark:hover:bg-white/5 transition-all cursor-pointer group shadow-sm active:scale-[0.98]"
-                    onClick={() => onViewResult(h)}
+                    onClick={() => onViewResult(h.interview_id)}
                   >
                     <div className="flex items-center gap-5">
                        <div className="w-12 h-12 rounded-xl bg-white dark:bg-white/5 border border-gray-100 dark:border-white/10 flex items-center justify-center shadow-sm group-hover:bg-blue-500 group-hover:text-white group-hover:border-blue-500 transition-colors">
                           <Zap className="w-5 h-5 opacity-40 group-hover:opacity-100" />
                        </div>
                        <div>
-                          <div className="font-bold text-sm dark:text-white">{h.config.type} Interview</div>
+                          <div className="font-bold text-sm dark:text-white">
+                            {h.interview_type === 1 ? 'Technical' : 'HR'} Interview
+                          </div>
                           <div className="flex items-center gap-2 text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1.5">
                              <Clock className="w-3 h-3" />
-                             {new Date(h.date).toLocaleDateString()}
+                             {new Date(h.created_at).toLocaleDateString()}
                           </div>
                        </div>
                     </div>
