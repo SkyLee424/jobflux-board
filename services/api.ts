@@ -383,6 +383,86 @@ export class SSEClient {
     }
 }
 
+// Retry Manager with exponential backoff
+export class RetryManager {
+    /**
+     * Execute an operation with retry logic
+     * @param operation - The async operation to retry
+     * @param maxRetries - Maximum number of retry attempts (default: 3)
+     * @param delay - Initial delay in milliseconds (default: 1000)
+     * @param backoffMultiplier - Multiplier for exponential backoff (default: 2)
+     * @returns Promise with the operation result
+     */
+    static async withRetry<T>(
+        operation: () => Promise<T>,
+        maxRetries: number = 3,
+        delay: number = 1000,
+        backoffMultiplier: number = 2
+    ): Promise<T> {
+        let lastError: Error | null = null;
+        let currentDelay = delay;
+
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+            try {
+                return await operation();
+            } catch (error) {
+                lastError = error instanceof Error ? error : new Error('Unknown error');
+
+                // Don't retry on last attempt
+                if (attempt === maxRetries) {
+                    break;
+                }
+
+                // Check if error is retryable
+                if (!this.isRetryableError(error)) {
+                    throw lastError;
+                }
+
+                // Wait before retry with exponential backoff
+                await this.sleep(currentDelay);
+                currentDelay *= backoffMultiplier;
+
+                console.warn(`Retry attempt ${attempt + 1}/${maxRetries} after ${currentDelay}ms`);
+            }
+        }
+
+        throw lastError || new Error('Operation failed after retries');
+    }
+
+    /**
+     * Check if an error is retryable
+     * @param error - The error to check
+     * @returns true if the error should be retried
+     */
+    private static isRetryableError(error: any): boolean {
+        // Network errors are retryable
+        if (error instanceof TypeError && error.message.includes('fetch')) {
+            return true;
+        }
+
+        // Timeout errors are retryable
+        if (error.name === 'AbortError') {
+            return true;
+        }
+
+        // System errors (5xx) are retryable
+        if (error.message && error.message.includes('系统繁忙')) {
+            return true;
+        }
+
+        // Default: don't retry
+        return false;
+    }
+
+    /**
+     * Sleep for a specified duration
+     * @param ms - Duration in milliseconds
+     */
+    private static sleep(ms: number): Promise<void> {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+}
+
 // Create singleton instances
 export const apiClient = new APIClient();
 export const sseClient = new SSEClient();
