@@ -6,6 +6,7 @@ import { InterviewResult, EvaluationMetrics, User } from '../types';
 import { RADAR_KEYS } from '../constants';
 import { useTranslation } from '../App';
 import { interviewService, InterviewHistoryItem } from '../services/interview';
+import { abilityService, Dimension, Tag, AbilitiesResponse, TrendsResponse } from '../services/ability';
 
 interface DropdownProps {
   value: string;
@@ -82,6 +83,13 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
   const [timeRange, setTimeRange] = useState<'7d' | '30d'>('7d');
   const [history, setHistory] = useState<InterviewHistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // Ability assessment data from API
+  const [dimensions, setDimensions] = useState<Dimension[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [abilities, setAbilities] = useState<Record<number, AbilitiesResponse>>({});
+  const [trends, setTrends] = useState<Record<number, TrendsResponse>>({});
+  const [isLoadingAbilities, setIsLoadingAbilities] = useState(true);
 
   // Load interview history on mount
   useEffect(() => {
@@ -99,69 +107,88 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
     loadHistory();
   }, []);
 
-  // Convert API dimension scores to EvaluationMetrics format
-  const convertToMetrics = (radarData: Array<{ dimension_id: number; score: number }> | null): EvaluationMetrics => {
-    if (!radarData || radarData.length === 0) {
-      return {
-        technicalDepth: 0,
-        logicalReasoning: 0,
-        communication: 0,
-        practicalExperience: 0,
-        professionalism: 0,
-        details: {}
-      };
-    }
+  // Load ability assessment data on mount
+  useEffect(() => {
+    const loadAbilityData = async () => {
+      try {
+        setIsLoadingAbilities(true);
+        
+        // Load dimensions and tags
+        const [dimensionsData, tagsData] = await Promise.all([
+          abilityService.getDimensions(),
+          abilityService.getTags()
+        ]);
+        
+        setDimensions(dimensionsData.dimensions);
+        setTags(tagsData.tags);
+        
+        // Load abilities for all dimensions
+        const abilitiesData = await abilityService.getAllAbilities();
+        setAbilities(abilitiesData);
+        
+        // Load trends for current time range
+        const trendsData = await abilityService.getAllTrends(timeRange);
+        setTrends(trendsData);
+      } catch (error) {
+        console.error('Failed to load ability data:', error);
+      } finally {
+        setIsLoadingAbilities(false);
+      }
+    };
+    loadAbilityData();
+  }, []);
 
+  // Reload trends when time range changes
+  useEffect(() => {
+    const loadTrends = async () => {
+      try {
+        const trendsData = await abilityService.getAllTrends(timeRange);
+        setTrends(trendsData);
+      } catch (error) {
+        console.error('Failed to load trends:', error);
+      }
+    };
+    loadTrends();
+  }, [timeRange]);
+
+  // Calculate aggregate metrics from API abilities data
+  const aggregate = useMemo(() => {
     const metrics: any = { details: {} };
-    radarData.forEach(item => {
-      const dimensionKey = RADAR_KEYS[item.dimension_id - 1]?.key;
-      if (dimensionKey) {
-        metrics[dimensionKey] = item.score;
+    
+    // Initialize with zeros
+    RADAR_KEYS.forEach(rk => {
+      metrics[rk.key] = 0;
+    });
+    
+    // Map dimension IDs to RADAR_KEYS
+    RADAR_KEYS.forEach((rk, index) => {
+      const dimensionId = index + 1; // dimension_id is 1-based
+      const abilityData = abilities[dimensionId];
+      
+      if (abilityData) {
+        // Use weighted_score for the main dimension score
+        metrics[rk.key] = abilityData.weighted_score;
+        
+        // Map tag scores to sub-metrics
+        abilityData.abilities.forEach(ability => {
+          const tag = tags.find(t => t.id === ability.tag_id);
+          if (tag) {
+            // Find the sub-metric index for this tag within its dimension
+            const tagIndexInDimension = tags
+              .filter(t => t.dimension_id === dimensionId)
+              .findIndex(t => t.id === ability.tag_id);
+            
+            if (tagIndexInDimension >= 0 && tagIndexInDimension < rk.subMetrics.length) {
+              const subMetricKey = rk.subMetrics[tagIndexInDimension];
+              metrics.details[subMetricKey] = ability.current_score;
+            }
+          }
+        });
       }
     });
-
-    return metrics as EvaluationMetrics;
-  };
-
-  const aggregate = useMemo(() => {
-    if (history.length === 0) {
-      return { 
-        technicalDepth: 0, 
-        logicalReasoning: 0, 
-        communication: 0, 
-        practicalExperience: 0, 
-        professionalism: 0,
-        details: {} 
-      } as EvaluationMetrics;
-    }
     
-    const sum = history.reduce((acc, curr) => {
-      if (!curr.radar_data_snapshot) return acc;
-      
-      const metrics = convertToMetrics(curr.radar_data_snapshot);
-      const nextAcc = { ...acc };
-      RADAR_KEYS.forEach((rk) => {
-        const key = rk.key as keyof EvaluationMetrics;
-        if (typeof metrics[key] === 'number') {
-          (nextAcc[key] as number) += metrics[key] as number;
-        }
-      });
-      
-      return nextAcc;
-    }, { 
-      technicalDepth: 0, logicalReasoning: 0, communication: 0, practicalExperience: 0, professionalism: 0,
-      details: {} 
-    } as EvaluationMetrics);
-
-    const count = history.filter(h => h.radar_data_snapshot).length || 1;
-    const result: any = { details: {} };
-    RADAR_KEYS.forEach(rk => {
-      const val = (sum as any)[rk.key];
-      result[rk.key] = (typeof val === 'number' ? val : 0) / count;
-    });
-
-    return result as EvaluationMetrics;
-  }, [history]);
+    return metrics as EvaluationMetrics;
+  }, [abilities, tags]);
 
   const activeRadarData = useMemo(() => {
     const activeObj = RADAR_KEYS.find(k => k.key === activeMetric);
@@ -169,16 +196,16 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
     
     return activeObj.subMetrics.map(subKey => ({
       subject: t[subKey as keyof typeof t] || subKey,
-      A: aggregate.details[subKey] || (Math.random() * 3 + 6),
-      fullMark: 10,
+      A: aggregate.details[subKey] || 0,
+      fullMark: 100, // API returns scores out of 100
     }));
   }, [activeMetric, aggregate, t]);
 
   const getGrade = (score: number) => {
-    if (score >= 9) return 'S';
-    if (score >= 7.5) return 'A';
-    if (score >= 6) return 'B';
-    if (score >= 4.5) return 'C';
+    if (score >= 90) return 'S';
+    if (score >= 75) return 'A';
+    if (score >= 60) return 'B';
+    if (score >= 45) return 'C';
     return 'D';
   };
 
@@ -193,19 +220,32 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
   };
 
   const trendData = useMemo(() => {
-    const limit = timeRange === '7d' ? 7 : 30;
-    return history
-      .filter(h => h.radar_data_snapshot)
-      .slice(0, limit)
-      .map(h => {
-        const metrics = convertToMetrics(h.radar_data_snapshot);
-        return {
-          date: new Date(h.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' }),
-          value: metrics[trendMetric] || 0,
-        };
-      })
-      .reverse();
-  }, [history, trendMetric, timeRange]);
+    // Get dimension ID from trendMetric
+    const dimensionIndex = RADAR_KEYS.findIndex(rk => rk.key === trendMetric);
+    if (dimensionIndex === -1) return [];
+    
+    const dimensionId = dimensionIndex + 1;
+    const trendResponse = trends[dimensionId];
+    
+    if (!trendResponse || !trendResponse.labels || !trendResponse.scores) {
+      return [];
+    }
+    
+    // Map API trend data to chart format with grades
+    return trendResponse.labels.map((label, index) => {
+      const score = trendResponse.scores[index] || 0;
+      const grade = getGrade(score);
+      // Convert grade to numeric value for chart display
+      const gradeValue = grade === 'S' ? 5 : grade === 'A' ? 4 : grade === 'B' ? 3 : grade === 'C' ? 2 : 1;
+      
+      return {
+        date: new Date(label).toLocaleDateString([], { month: 'short', day: 'numeric' }),
+        value: gradeValue,
+        grade: grade,
+        originalScore: score,
+      };
+    });
+  }, [trends, trendMetric]);
 
   const lowestMetric = useMemo(() => {
     return RADAR_KEYS.reduce((prev, curr) => {
@@ -347,7 +387,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
             </div>
 
             <div className="h-[300px] w-full">
-              {history.length > 0 ? (
+              {isLoadingAbilities ? (
+                <div className="h-full flex items-center justify-center">
+                  <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+                </div>
+              ) : trendData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={trendData} margin={{ left: -20, right: 10 }}>
                     <defs>
@@ -358,10 +402,28 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" className="dark:opacity-5" />
                     <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 600 }} dy={15} />
-                    <YAxis hide domain={[0, 10]} />
+                    <YAxis 
+                      hide={true}
+                      domain={[1, 5]} 
+                      ticks={[1, 2, 3, 4, 5]}
+                      tickFormatter={(value) => {
+                        const gradeMap = { 1: 'D', 2: 'C', 3: 'B', 4: 'A', 5: 'S' };
+                        return gradeMap[value as keyof typeof gradeMap] || '';
+                      }}
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 12, fill: '#94a3b8', fontWeight: 700 }}
+                      width={30}
+                    />
                     <Tooltip 
                       cursor={{ stroke: '#3b82f6', strokeWidth: 1 }}
                       contentStyle={{ borderRadius: '16px', border: 'none', backgroundColor: '#000', color: '#fff', fontSize: '11px', padding: '12px 16px', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.3)' }}
+                      formatter={(value: any, name: any, props: any) => {
+                        const grade = props.payload?.grade || 'D';
+                        const score = props.payload?.originalScore || 0;
+                        return [`${grade}`, '能力等级'];
+                      }}
+                      labelFormatter={(label) => `${label}`}
                     />
                     <Area 
                       type="monotone" 
@@ -464,7 +526,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
                   <div className="h-1.5 w-full bg-white/10 rounded-full mt-3 overflow-hidden">
                     <div 
                       className="h-full bg-green-300 transition-all duration-1000" 
-                      style={{ width: `${((aggregate[lowestMetric.key as keyof EvaluationMetrics] as number) / 10) * 100}%` }}
+                      style={{ width: `${((aggregate[lowestMetric.key as keyof EvaluationMetrics] as number) / 100) * 100}%` }}
                     />
                   </div>
                 </div>
