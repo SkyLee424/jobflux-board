@@ -97,9 +97,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
       try {
         setIsLoading(true);
         const response = await interviewService.getInterviewHistory({ page: 1, size: 30 });
-        setHistory(response.list);
+        setHistory(response.list || []);
       } catch (error) {
         console.error('Failed to load interview history:', error);
+        setHistory([]);
       } finally {
         setIsLoading(false);
       }
@@ -453,7 +454,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
                  <History className="w-5 h-5 text-gray-400" />
                  {t.recentSessions}
               </h3>
-              {history.length > 0 && (
+              {history?.length > 0 && (
                 <button 
                   onClick={onViewAllSessions}
                   className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 hover:opacity-70 transition-opacity bg-blue-50 dark:bg-blue-500/10 px-4 py-2 rounded-xl"
@@ -468,8 +469,8 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
                 <div className="col-span-full flex items-center justify-center py-16">
                   <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
                 </div>
-              ) : history.length > 0 ? (
-                history.slice(0, 4).map((h) => (
+              ) : history?.length > 0 ? (
+                (history || []).slice(0, 4).map((h) => (
                   <div 
                     key={h.interview_id} 
                     className="flex items-center justify-between p-6 rounded-2xl bg-gray-50/50 dark:bg-black/20 border border-gray-200 dark:border-white/5 hover:border-blue-500/50 hover:bg-white dark:hover:bg-white/5 transition-all cursor-pointer group shadow-sm active:scale-[0.98]"
@@ -510,7 +511,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
                 <div className="w-20 h-20 rounded-full bg-white/10 flex items-center justify-center mb-6 border border-white/20">
                   <Award className="w-10 h-10 text-white" />
                 </div>
-                <h3 className="text-9xl font-black mb-2 tracking-tighter tabular-nums drop-shadow-2xl">{history.length}</h3>
+                <h3 className="text-9xl font-black mb-2 tracking-tighter tabular-nums drop-shadow-2xl">{history?.length || 0}</h3>
                 <p className="text-blue-100 text-xs font-black tracking-[0.2em] uppercase opacity-70">
                   {t.interviewsCompleted}
                 </p>
