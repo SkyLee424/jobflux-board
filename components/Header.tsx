@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { Terminal, Sun, Moon, Monitor, LogOut, User as UserIcon, ChevronDown, Settings } from 'lucide-react';
+import { Terminal, Sun, Moon, Monitor, LogOut, User as UserIcon, ChevronDown, Settings, Cog } from 'lucide-react';
 import { useTranslation, useTheme } from '../App';
 import { User } from '../types';
 
@@ -9,9 +9,10 @@ interface HeaderProps {
   onLogoClick: () => void;
   onLogout: () => void;
   onProfileClick: () => void;
+  onConfigurationClick?: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ user, onLogoClick, onLogout, onProfileClick }) => {
+const Header: React.FC<HeaderProps> = ({ user, onLogoClick, onLogout, onProfileClick, onConfigurationClick }) => {
   const { lang, setLang, t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -90,7 +91,7 @@ const Header: React.FC<HeaderProps> = ({ user, onLogoClick, onLogout, onProfileC
               </button>
 
               {showProfileMenu && (
-                <div className="absolute top-full right-0 mt-2 w-48 bg-white dark:bg-[#1a1a1a] border border-gray-100 dark:border-white/10 rounded-2xl shadow-2xl p-2 animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden">
+                <div className="absolute top-full right-0 mt-2 min-w-48 max-w-70 w-max bg-white dark:bg-[#1a1a1a] border border-gray-100 dark:border-white/10 rounded-2xl shadow-2xl p-2 animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden">
                   <button 
                     onClick={() => {
                       onProfileClick();
@@ -101,6 +102,18 @@ const Header: React.FC<HeaderProps> = ({ user, onLogoClick, onLogout, onProfileC
                     <Settings className="w-4 h-4 text-gray-400" />
                     {t.profile}
                   </button>
+                  {user?.is_admin && onConfigurationClick && (
+                    <button 
+                      onClick={() => {
+                        onConfigurationClick();
+                        setShowProfileMenu(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 rounded-xl transition-all font-medium"
+                    >
+                      <Cog className="w-4 h-4 text-gray-400" />
+                      {t.configurationManagement}
+                    </button>
+                  )}
                   <div className="h-px bg-gray-100 dark:bg-white/5 my-1 mx-2"></div>
                   <button 
                     onClick={() => {

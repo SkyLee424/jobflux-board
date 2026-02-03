@@ -4,7 +4,7 @@ import { basicServiceAPIClient } from './api';
 // LLM Configuration types
 export interface LLMConfiguration {
     type: number; // 1: 通用文本模型, 2: 语音识别/音频模型
-    provider: string;
+    provider: number;
     model: string;
     base_url: string;
     api_key: string; // 脱敏处理，显示为 sk-****xxxx

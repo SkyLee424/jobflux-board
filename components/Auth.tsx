@@ -76,6 +76,7 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
         onLogin({
           username: userProfile.username,
           email: userProfile.email,
+          is_admin: userProfile.is_admin,
         });
       } else {
         // Register
@@ -92,6 +93,7 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
         onLogin({
           username: userProfile.username,
           email: userProfile.email,
+          is_admin: userProfile.is_admin,
         });
       }
     } catch (err) {

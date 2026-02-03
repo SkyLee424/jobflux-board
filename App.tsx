@@ -8,11 +8,12 @@ import Header from './components/Header';
 import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
 import Profile from './components/Profile';
+import ConfigurationManagement from './components/ConfigurationManagement';
 import { InterviewConfig, InterviewResult, Language, Theme, User, InterviewType, InterviewPreference } from './types';
 import { translations } from './translations';
 import { Terminal, LogIn } from 'lucide-react';
 
-type AppPhase = 'LANDING' | 'AUTH' | 'DASHBOARD' | 'SETUP' | 'INTERVIEW' | 'EVALUATION' | 'PROFILE' | 'SESSIONS_HISTORY';
+type AppPhase = 'LANDING' | 'AUTH' | 'DASHBOARD' | 'SETUP' | 'INTERVIEW' | 'EVALUATION' | 'PROFILE' | 'SESSIONS_HISTORY' | 'CONFIGURATION';
 
 const LanguageContext = createContext<{
   lang: Language;
@@ -149,6 +150,7 @@ const App: React.FC = () => {
 
   const handleGoDashboard = () => setPhase('DASHBOARD');
   const handleGoProfile = () => setPhase('PROFILE');
+  const handleGoConfiguration = () => setPhase('CONFIGURATION');
 
   const handleUpdateUser = (updatedUser: User) => {
     setUser(updatedUser);
@@ -175,6 +177,7 @@ const App: React.FC = () => {
               onLogoClick={() => user ? setPhase('DASHBOARD') : setPhase('LANDING')} 
               onLogout={handleLogout}
               onProfileClick={handleGoProfile}
+              onConfigurationClick={handleGoConfiguration}
             />
           )}
 
@@ -253,6 +256,12 @@ const App: React.FC = () => {
                 config={config} 
                 onUpdateUser={handleUpdateUser} 
                 onUpdateResume={handleUpdateResume}
+                onBack={handleGoDashboard} 
+              />
+            )}
+
+            {phase === 'CONFIGURATION' && user?.is_admin && (
+              <ConfigurationManagement 
                 onBack={handleGoDashboard} 
               />
             )}
