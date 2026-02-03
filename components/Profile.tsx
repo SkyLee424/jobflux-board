@@ -85,7 +85,7 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
           setParseStatus('success');
         } else if (data.status === ResumeStatus.FAILED) {
           setParseStatus('error');
-          setParseError('简历解析失败，请重新上传');
+          setParseError('请重新上传，或重试解析');
         }
       } catch (err) {
         console.error('Failed to load resume data:', err);
@@ -135,7 +135,33 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
       console.error('Resume parsing failed:', err);
       setParseStatus('error');
       setIsParsing(false);
-      setParseError(err instanceof Error ? err.message : '简历解析失败，请重试');
+      setParseError('请重新上传，或重试解析');
+    }
+  };
+
+  // Handle retry parsing for failed resumes
+  const handleRetryParsing = async () => {
+    if (!resumeData?.resume_file_id) {
+      setParseError('无法重试：缺少文件信息');
+      return;
+    }
+
+    setError(null);
+    setParseError(null);
+    setIsParsing(true);
+    setParseStatus('parsing');
+
+    try {
+      // Trigger resume parsing with existing file
+      await resumeService.parseResume(parseInt(resumeData.resume_file_id, 10));
+      
+      // Poll for parsing completion
+      await pollResumeStatus();
+    } catch (parseErr) {
+      console.error('Resume parsing retry error:', parseErr);
+      setParseStatus('error');
+      setIsParsing(false);
+      setParseError('简历解析重试失败');
     }
   };
 
@@ -387,9 +413,19 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
             )}
 
             {parseStatus === 'error' && parseError && (
-              <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-500/10 rounded-xl flex items-center gap-3 text-red-600 dark:text-red-400 text-xs font-medium">
-                <AlertCircle className="w-4 h-4" />
-                {parseError}
+              <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-500/10 rounded-xl flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 text-red-600 dark:text-red-400 text-xs font-medium">
+                  <AlertCircle className="w-4 h-4" />
+                  {parseError}
+                </div>
+                <button
+                  onClick={handleRetryParsing}
+                  disabled={isParsing}
+                  className="flex items-center gap-2 px-3 py-1.5 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-900/50 text-red-600 dark:text-red-400 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isParsing ? 'animate-spin' : ''}`} />
+                  {isParsing ? '重试中...' : '重试解析'}
+                </button>
               </div>
             )}
             
