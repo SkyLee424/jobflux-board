@@ -121,3 +121,89 @@ export const useErrorContext = (): ErrorContextValue => {
   }
   return context;
 };
+
+// useErrorHandler return type
+export interface UseErrorHandlerReturn {
+  handleError: (
+    error: Error | UserFriendlyError,
+    source?: string,
+  ) => Promise<void>;
+  clearErrors: (source?: string) => void;
+  errors: ErrorState[];
+  isLoading: boolean;
+}
+
+// Custom hook for component-level error handling
+export const useErrorHandler = (source?: string): UseErrorHandlerReturn => {
+  const context = useErrorContext();
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Filter errors by source if provided
+  const errors = source
+    ? context.errors.filter((err) => err.source === source)
+    : context.errors;
+
+  // Handle error with loading state
+  const handleError = useCallback(
+    async (error: Error | UserFriendlyError, errorSource?: string) => {
+      setIsLoading(true);
+      try {
+        // Determine the actual source to use
+        const actualSource = errorSource || source;
+
+        // Check if error is UserFriendlyError
+        const isUserFriendlyError = (err: any): err is UserFriendlyError => {
+          return (
+            err &&
+            typeof err.code === "number" &&
+            typeof err.message === "string" &&
+            typeof err.action === "string"
+          );
+        };
+
+        if (isUserFriendlyError(error)) {
+          // Handle UserFriendlyError directly
+          await context.handleError(error, actualSource);
+        } else {
+          // Convert generic Error to UserFriendlyError
+          const userFriendlyError: UserFriendlyError = {
+            code: 10001, // Generic system error code
+            message: error.message || "发生未知错误",
+            action: "SHOW_MESSAGE",
+          };
+          await context.handleError(userFriendlyError, actualSource);
+        }
+      } catch (e) {
+        console.error("Failed to handle error:", e);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [context, source],
+  );
+
+  // Clear errors for this source
+  const clearErrorsForSource = useCallback(
+    (errorSource?: string) => {
+      const actualSource = errorSource || source;
+      context.clearErrors(actualSource);
+    },
+    [context, source],
+  );
+
+  // Cleanup errors when component unmounts
+  useEffect(() => {
+    return () => {
+      if (source) {
+        context.clearErrors(source);
+      }
+    };
+  }, [source, context]);
+
+  return {
+    handleError,
+    clearErrors: clearErrorsForSource,
+    errors,
+    isLoading,
+  };
+};
