@@ -205,10 +205,11 @@ describe("ErrorProvider", () => {
     expect(result.current.errors).toHaveLength(1);
     expect(mockNotificationSystem.showMessage).toHaveBeenCalledWith(
       "Test error",
-      "error",
+      "warning", // User errors (3xxxx) use warning type
       expect.objectContaining({
         duration: 5000,
         closable: true,
+        position: "center", // User errors display in center
       }),
     );
   });

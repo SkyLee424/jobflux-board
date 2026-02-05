@@ -164,12 +164,15 @@ export class ErrorManager {
         error: UserFriendlyError,
         source?: string
     ): Promise<void> {
-        // Determine message position based on source
-        const position = this.getMessagePosition(source);
+        // Determine message position based on error code and source
+        const position = this.getMessagePosition(error.code, source);
+
+        // Determine message type based on error severity
+        const messageType = this.getMessageType(error.code);
 
         this.notificationSystem.showMessage(
             error.message,
-            'error',
+            messageType,
             {
                 duration: 5000,
                 closable: true,
@@ -232,14 +235,83 @@ export class ErrorManager {
     }
 
     // Determine message position based on error source
-    private getMessagePosition(source?: string): 'top' | 'bottom' | 'center' {
-        if (!source) return 'top';
+    private getMessagePosition(errorCode: number, source?: string): 'top' | 'bottom' | 'center' {
+        // Priority 1: Determine by error code range
+        // User related errors (3xxxx) - show in center (near forms)
+        if (errorCode >= 30000 && errorCode < 40000) {
+            return 'center';
+        }
 
-        // Map source to position
-        if (source.includes('auth')) return 'center';
-        if (source.includes('file')) return 'bottom';
-        if (source.includes('interview')) return 'top';
+        // File related errors (7xxxx) - show at bottom (file operation area)
+        if (errorCode >= 70000 && errorCode < 80000) {
+            return 'bottom';
+        }
 
+        // Interview related errors (6xxxx) - show at top (interview interface)
+        if (errorCode >= 60000 && errorCode < 70000) {
+            return 'top';
+        }
+
+        // Resume related errors (5xxxx) - show at bottom (file/upload area)
+        if (errorCode >= 50000 && errorCode < 60000) {
+            return 'bottom';
+        }
+
+        // Priority 2: Determine by source if error code doesn't match specific ranges
+        if (source) {
+            // Authentication and user operations - center
+            if (source.includes('auth') || source.includes('user') || source.includes('login') || source.includes('register')) {
+                return 'center';
+            }
+
+            // File operations - bottom
+            if (source.includes('file') || source.includes('upload') || source.includes('resume')) {
+                return 'bottom';
+            }
+
+            // Interview operations - top
+            if (source.includes('interview') || source.includes('chat') || source.includes('session')) {
+                return 'top';
+            }
+
+            // Configuration operations - top
+            if (source.includes('config') || source.includes('settings')) {
+                return 'top';
+            }
+        }
+
+        // Default: show at top
         return 'top';
+    }
+
+    // Determine message type based on error code
+    private getMessageType(errorCode: number): 'error' | 'warning' | 'info' {
+        // System errors (1xxxx) - error (will be handled by retry)
+        if (errorCode >= 10000 && errorCode < 20000) {
+            return 'error';
+        }
+
+        // Authentication errors (2xxxx) - warning (will redirect)
+        if (errorCode >= 20000 && errorCode < 30000) {
+            return 'warning';
+        }
+
+        // User errors (3xxxx) - warning (user input issues)
+        if (errorCode >= 30000 && errorCode < 40000) {
+            return 'warning';
+        }
+
+        // Configuration errors (4xxxx) - error (system config issues)
+        if (errorCode >= 40000 && errorCode < 50000) {
+            return 'error';
+        }
+
+        // Business logic errors (5xxxx, 6xxxx, 7xxxx) - error
+        if (errorCode >= 50000 && errorCode < 80000) {
+            return 'error';
+        }
+
+        // Default: error
+        return 'error';
     }
 }
