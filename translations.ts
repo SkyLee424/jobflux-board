@@ -143,7 +143,7 @@ export const translations = {
     voiceRecord: "Voice Record",
     accountSettings: "Account Settings",
     currentDoc: "Current Document",
-    geminiParsing: "Gemini is understanding document structure...",
+    parsingResume: "Parsing resume structure...",
     verificationText: "You can download the original file to view it, or check the extracted text below to verify AI understanding.",
     noHistory: "No conversation history available",
     // Turn-based UI strings
@@ -330,7 +330,7 @@ export const translations = {
     voiceRecord: "录音记录",
     accountSettings: "账户设置",
     currentDoc: "当前文档",
-    geminiParsing: "Gemini 正在理解文档结构...",
+    parsingResume: "正在解析简历结构...",
     verificationText: "您可以下载原始文件查看，或通过下方的解析文本核对 AI 提取的内容。",
     noHistory: "暂无对话记录",
     // Turn-based UI strings
