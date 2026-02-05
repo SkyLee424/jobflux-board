@@ -34,12 +34,13 @@ interface NotificationState {
 interface RetryPromptState {
   id: string;
   message: string;
-  onRetry: () => void;
+  onRetry: () => Promise<void>;
   maxRetries: number;
   retryDelay: number;
   showProgress: boolean;
   currentRetry: number;
   isRetrying: boolean;
+  retryFailed: boolean;
 }
 
 // NotificationSystem component
@@ -137,6 +138,7 @@ export function NotificationSystem() {
         showProgress: options?.showProgress ?? true,
         currentRetry: 0,
         isRetrying: false,
+        retryFailed: false,
       };
 
       setRetryPrompts((prev) => [...prev, newRetryPrompt]);
@@ -164,43 +166,63 @@ export function NotificationSystem() {
     setRetryPrompts((prev) => prev.filter((r) => r.id !== id));
   }, []);
 
-  // Handle retry action
+  // Handle retry action with exponential backoff
   const handleRetry = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      const prompt = retryPrompts.find((p) => p.id === id);
+      if (!prompt) return;
+
+      // Check if max retries reached
+      if (prompt.currentRetry >= prompt.maxRetries) {
+        setRetryPrompts((prev) =>
+          prev.map((p) => (p.id === id ? { ...p, retryFailed: true } : p)),
+        );
+        return;
+      }
+
+      // Mark as retrying
       setRetryPrompts((prev) =>
-        prev.map((prompt) => {
-          if (prompt.id === id) {
-            const newRetryCount = prompt.currentRetry + 1;
-
-            if (newRetryCount >= prompt.maxRetries) {
-              // Max retries reached, remove prompt
-              setTimeout(() => removeRetryPrompt(id), 1000);
-              return { ...prompt, isRetrying: false };
-            }
-
-            // Execute retry
-            prompt.onRetry();
-
-            return {
-              ...prompt,
-              currentRetry: newRetryCount,
-              isRetrying: true,
-            };
-          }
-          return prompt;
-        }),
+        prev.map((p) =>
+          p.id === id
+            ? { ...p, isRetrying: true, currentRetry: p.currentRetry + 1 }
+            : p,
+        ),
       );
 
-      // Reset retrying state after delay
-      setTimeout(() => {
+      try {
+        // Calculate exponential backoff delay
+        const delay = prompt.retryDelay * Math.pow(2, prompt.currentRetry);
+
+        // Wait for the backoff delay
+        await new Promise((resolve) => setTimeout(resolve, delay));
+
+        // Execute retry callback
+        await prompt.onRetry();
+
+        // Retry succeeded - remove the prompt
+        removeRetryPrompt(id);
+      } catch (error) {
+        console.error("Retry failed:", error);
+
+        // Update retry state
         setRetryPrompts((prev) =>
-          prev.map((prompt) =>
-            prompt.id === id ? { ...prompt, isRetrying: false } : prompt,
-          ),
+          prev.map((p) => {
+            if (p.id === id) {
+              const newRetryCount = p.currentRetry;
+
+              // Check if we've exhausted all retries
+              if (newRetryCount >= p.maxRetries) {
+                return { ...p, isRetrying: false, retryFailed: true };
+              }
+
+              return { ...p, isRetrying: false };
+            }
+            return p;
+          }),
         );
-      }, 1000);
+      }
     },
-    [removeRetryPrompt],
+    [retryPrompts, removeRetryPrompt],
   );
 
   return (
@@ -415,7 +437,7 @@ function NotificationItem({ notification, onRemove }: NotificationItemProps) {
 // Retry Prompt Container
 interface RetryPromptContainerProps {
   retryPrompts: RetryPromptState[];
-  onRetry: (id: string) => void;
+  onRetry: (id: string) => Promise<void>;
   onRemove: (id: string) => void;
 }
 
@@ -443,12 +465,15 @@ function RetryPromptContainer({
 // Retry Prompt Item
 interface RetryPromptItemProps {
   prompt: RetryPromptState;
-  onRetry: (id: string) => void;
+  onRetry: (id: string) => Promise<void>;
   onRemove: (id: string) => void;
 }
 
 function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
-  const canRetry = prompt.currentRetry < prompt.maxRetries;
+  const canRetry =
+    prompt.currentRetry < prompt.maxRetries && !prompt.retryFailed;
+  const allRetriesExhausted =
+    prompt.currentRetry >= prompt.maxRetries || prompt.retryFailed;
 
   return (
     <div
@@ -479,7 +504,9 @@ function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
           </div>
           <div className="w-full bg-gray-200 rounded-full h-2">
             <div
-              className="bg-blue-500 h-2 rounded-full transition-all duration-300"
+              className={`h-2 rounded-full transition-all duration-300 ${
+                allRetriesExhausted ? "bg-red-500" : "bg-blue-500"
+              }`}
               style={{
                 width: `${(prompt.currentRetry / prompt.maxRetries) * 100}%`,
               }}
@@ -499,11 +526,11 @@ function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
             />
             {prompt.isRetrying ? "重试中..." : "重试"}
           </button>
-        ) : (
-          <div className="text-sm text-gray-600">
-            已达到最大重试次数，请联系技术支持
+        ) : allRetriesExhausted ? (
+          <div className="text-sm text-red-600 font-medium">
+            已达到最大重试次数，请稍后重试或联系技术支持
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

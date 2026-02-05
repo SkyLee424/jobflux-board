@@ -51,6 +51,20 @@ export interface RetryOptions {
     showProgress?: boolean;
 }
 
+// Retry callback function type
+export type RetryCallback = () => Promise<void>;
+
+// Retry state for tracking retry attempts
+export interface RetryState {
+    id: string;
+    callback: RetryCallback;
+    currentRetry: number;
+    maxRetries: number;
+    baseDelay: number;
+    isRetrying: boolean;
+    lastError?: Error;
+}
+
 // Notification system interface
 export interface NotificationSystem {
     showMessage(
@@ -65,7 +79,7 @@ export interface NotificationSystem {
     ): string;
     showRetryPrompt(
         message: string,
-        onRetry: () => void,
+        onRetry: () => Promise<void>,
         options?: RetryOptions
     ): string;
     hideMessage(messageId: string): void;
@@ -82,15 +96,109 @@ export interface Router {
     clearRedirectPath(): void;
 }
 
+// Retry Manager class for handling retry logic
+export class RetryManager {
+    private retryStates: Map<string, RetryState> = new Map();
+
+    // Create a new retry state
+    createRetryState(
+        id: string,
+        callback: RetryCallback,
+        options?: RetryOptions
+    ): RetryState {
+        const retryState: RetryState = {
+            id,
+            callback,
+            currentRetry: 0,
+            maxRetries: options?.maxRetries ?? 3,
+            baseDelay: options?.retryDelay ?? 1000,
+            isRetrying: false,
+        };
+
+        this.retryStates.set(id, retryState);
+        return retryState;
+    }
+
+    // Execute retry with exponential backoff
+    async executeRetry(id: string): Promise<boolean> {
+        const state = this.retryStates.get(id);
+        if (!state) {
+            console.error(`Retry state not found for id: ${id}`);
+            return false;
+        }
+
+        // Check if max retries reached
+        if (state.currentRetry >= state.maxRetries) {
+            console.warn(`Max retries (${state.maxRetries}) reached for ${id}`);
+            return false;
+        }
+
+        // Mark as retrying
+        state.isRetrying = true;
+        state.currentRetry++;
+
+        // Calculate exponential backoff delay: baseDelay * 2^(currentRetry - 1)
+        const delay = state.baseDelay * Math.pow(2, state.currentRetry - 1);
+
+        try {
+            // Wait for the backoff delay
+            await new Promise((resolve) => setTimeout(resolve, delay));
+
+            // Execute the retry callback
+            await state.callback();
+
+            // Retry succeeded
+            state.isRetrying = false;
+            this.retryStates.delete(id); // Clean up successful retry
+            return true;
+        } catch (error) {
+            // Retry failed
+            state.isRetrying = false;
+            state.lastError = error as Error;
+
+            // Check if we should retry again
+            if (state.currentRetry < state.maxRetries) {
+                console.log(
+                    `Retry ${state.currentRetry}/${state.maxRetries} failed, will retry again`
+                );
+                return false;
+            } else {
+                console.error(
+                    `All retries exhausted for ${id}`,
+                    state.lastError
+                );
+                return false;
+            }
+        }
+    }
+
+    // Get retry state
+    getRetryState(id: string): RetryState | undefined {
+        return this.retryStates.get(id);
+    }
+
+    // Remove retry state
+    removeRetryState(id: string): void {
+        this.retryStates.delete(id);
+    }
+
+    // Clear all retry states
+    clearAll(): void {
+        this.retryStates.clear();
+    }
+}
+
 // Error Manager class
 export class ErrorManager {
     private router: Router;
     private notificationSystem: NotificationSystem;
+    private retryManager: RetryManager;
     private static instance: ErrorManager | null = null;
 
     constructor(router: Router, notificationSystem: NotificationSystem) {
         this.router = router;
         this.notificationSystem = notificationSystem;
+        this.retryManager = new RetryManager();
     }
 
     // Singleton pattern
@@ -100,6 +208,11 @@ export class ErrorManager {
 
     static setInstance(instance: ErrorManager): void {
         ErrorManager.instance = instance;
+    }
+
+    // Get retry manager
+    getRetryManager(): RetryManager {
+        return this.retryManager;
     }
 
     // Execute error action based on error type
@@ -186,11 +299,55 @@ export class ErrorManager {
         error: UserFriendlyError,
         source?: string
     ): Promise<void> {
+        // Generate unique retry ID
+        const retryId = `retry_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+        // Create retry callback - this will be set by the component/service
+        // For now, we create a placeholder that logs the retry attempt
+        const retryCallback: RetryCallback = async () => {
+            console.log('Retry callback executed for:', source);
+            // The actual retry logic will be provided by the service layer
+            // This is just a placeholder to demonstrate the retry mechanism
+        };
+
+        // Create retry state
+        const retryState = this.retryManager.createRetryState(
+            retryId,
+            retryCallback,
+            {
+                maxRetries: 3,
+                retryDelay: 1000,
+                showProgress: true,
+            }
+        );
+
+        // Show retry prompt with actual retry handler
         this.notificationSystem.showRetryPrompt(
             error.message,
-            () => {
-                // Retry callback will be handled by the component
-                console.log('Retry requested for:', source);
+            async () => {
+                // Execute retry with exponential backoff
+                const success = await this.retryManager.executeRetry(retryId);
+
+                if (success) {
+                    // Retry succeeded - hide the retry prompt
+                    console.log('Retry succeeded for:', source);
+                    // The notification system will handle hiding the prompt
+                } else {
+                    // Check if max retries reached
+                    const state = this.retryManager.getRetryState(retryId);
+                    if (state && state.currentRetry >= state.maxRetries) {
+                        // Max retries reached - show support message
+                        this.notificationSystem.showMessage(
+                            '操作失败次数过多，请稍后重试或联系技术支持',
+                            'error',
+                            {
+                                duration: 0,
+                                closable: true,
+                            }
+                        );
+                        this.retryManager.removeRetryState(retryId);
+                    }
+                }
             },
             {
                 maxRetries: 3,
@@ -198,6 +355,14 @@ export class ErrorManager {
                 showProgress: true,
             }
         );
+    }
+
+    // Set retry callback for a specific error
+    setRetryCallback(errorId: string, callback: RetryCallback): void {
+        const state = this.retryManager.getRetryState(errorId);
+        if (state) {
+            state.callback = callback;
+        }
     }
 
     // Handle configuration errors - show notification

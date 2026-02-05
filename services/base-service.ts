@@ -1,5 +1,5 @@
 // Base Service class for automatic error handling integration
-import { ErrorManager } from './error-handling';
+import { ErrorManager, RetryCallback } from './error-handling';
 import { UserFriendlyError, APIErrorHandler, ApiResponse, ApiCode } from './api';
 
 /**
@@ -14,15 +14,17 @@ export abstract class BaseService {
     }
 
     /**
-     * Wrap API calls with automatic error handling
+     * Wrap API calls with automatic error handling and retry support
      * @param apiCall - The API call function to execute
      * @param source - Optional source identifier for error tracking
+     * @param enableRetry - Whether to enable automatic retry for this call
      * @returns Promise with the API call result
      * @throws Error with user-friendly message after error handling
      */
     protected async handleAPICall<T>(
         apiCall: () => Promise<T>,
-        source?: string
+        source?: string,
+        enableRetry: boolean = true
     ): Promise<T> {
         try {
             // Execute the API call
@@ -30,7 +32,7 @@ export abstract class BaseService {
             return result;
         } catch (error) {
             // Handle the error through the error management system
-            await this.handleError(error, source);
+            await this.handleError(error, source, enableRetry ? apiCall : undefined);
 
             // Re-throw the error for component-level handling
             throw error;
@@ -41,8 +43,13 @@ export abstract class BaseService {
      * Handle errors through the ErrorManager
      * @param error - The error to handle
      * @param source - Optional source identifier
+     * @param retryCallback - Optional callback for retry functionality
      */
-    private async handleError(error: any, source?: string): Promise<void> {
+    private async handleError(
+        error: any,
+        source?: string,
+        retryCallback?: () => Promise<any>
+    ): Promise<void> {
         // If no error manager is available, skip error handling
         if (!this.errorManager) {
             console.warn('ErrorManager not available, skipping error handling');
@@ -51,14 +58,48 @@ export abstract class BaseService {
 
         try {
             // Check if error is already a UserFriendlyError
+            let userFriendlyError: UserFriendlyError | null = null;
+
             if (this.isUserFriendlyError(error)) {
-                await this.errorManager.executeAction(error, source);
-                return;
+                userFriendlyError = error;
+            } else {
+                // Try to parse error message as API response
+                userFriendlyError = this.parseError(error);
             }
 
-            // Try to parse error message as API response
-            const userFriendlyError = this.parseError(error);
             if (userFriendlyError) {
+                // If this is a retryable error and we have a retry callback, set it up
+                if (
+                    userFriendlyError.action === 'RETRY' &&
+                    retryCallback &&
+                    this.errorManager
+                ) {
+                    // Generate retry ID based on error and source
+                    const retryId = `retry_${userFriendlyError.code}_${source || 'unknown'}_${Date.now()}`;
+
+                    // Create retry callback wrapper
+                    const wrappedRetryCallback: RetryCallback = async () => {
+                        try {
+                            await retryCallback();
+                        } catch (retryError) {
+                            console.error('Retry failed:', retryError);
+                            throw retryError;
+                        }
+                    };
+
+                    // Create retry state in the retry manager
+                    this.errorManager.getRetryManager().createRetryState(
+                        retryId,
+                        wrappedRetryCallback,
+                        {
+                            maxRetries: 3,
+                            retryDelay: 1000,
+                            showProgress: true,
+                        }
+                    );
+                }
+
+                // Execute the error action
                 await this.errorManager.executeAction(userFriendlyError, source);
             }
         } catch (e) {

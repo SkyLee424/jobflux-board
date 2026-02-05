@@ -1,12 +1,22 @@
 // Unit tests for BaseService
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BaseService } from './base-service';
-import { ErrorManager } from './error-handling';
+import { ErrorManager, RetryManager } from './error-handling';
 import { UserFriendlyError, ApiCode } from './api';
+
+// Mock RetryManager
+const mockRetryManager = {
+    createRetryState: vi.fn(),
+    executeRetry: vi.fn(),
+    getRetryState: vi.fn(),
+    removeRetryState: vi.fn(),
+    clearAll: vi.fn(),
+} as unknown as RetryManager;
 
 // Mock ErrorManager
 const mockErrorManager = {
     executeAction: vi.fn(),
+    getRetryManager: vi.fn().mockReturnValue(mockRetryManager),
 } as unknown as ErrorManager;
 
 // Concrete implementation of BaseService for testing

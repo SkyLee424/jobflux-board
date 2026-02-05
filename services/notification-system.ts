@@ -70,7 +70,7 @@ export class BasicNotificationSystem implements NotificationSystem {
 
     showRetryPrompt(
         message: string,
-        onRetry: () => void,
+        onRetry: () => Promise<void>,
         options?: RetryOptions
     ): string {
         const id = generateId();
