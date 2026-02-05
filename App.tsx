@@ -130,7 +130,43 @@ const App: React.FC = () => {
     localStorage.setItem("jobflux-config", JSON.stringify(config));
   }, [config]);
 
-  const handleLogin = (u: User) => setUser(u);
+  const handleLogin = (u: User, redirectPath?: string | null) => {
+    setUser(u);
+
+    // Handle redirect after login
+    if (redirectPath) {
+      // Convert path string to phase
+      const pathToPhase = (path: string): AppPhase => {
+        const normalized = path.toLowerCase().replace(/^\//, "");
+
+        switch (normalized) {
+          case "dashboard":
+            return "DASHBOARD";
+          case "setup":
+            return "SETUP";
+          case "interview":
+            return "INTERVIEW";
+          case "evaluation":
+            return "EVALUATION";
+          case "profile":
+            return "PROFILE";
+          case "sessions":
+          case "history":
+          case "sessions-history":
+            return "SESSIONS_HISTORY";
+          case "configuration":
+          case "config":
+            return "CONFIGURATION";
+          default:
+            return "DASHBOARD";
+        }
+      };
+
+      const targetPhase = pathToPhase(redirectPath);
+      setPhase(targetPhase);
+    }
+    // If no redirect path, the useEffect will handle setting phase to DASHBOARD
+  };
   const handleLogout = () => {
     setUser(null);
     setPhase("LANDING");

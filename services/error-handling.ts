@@ -132,23 +132,30 @@ export class ErrorManager {
         // Save current path for redirect after login
         this.router.saveCurrentPath();
 
-        // Clear authentication token
+        // Clear authentication token and user data
+        // Use multiple methods to ensure complete cleanup
         try {
+            // Clear from localStorage
             localStorage.removeItem('access_token');
+            localStorage.removeItem('user_profile');
+
+            // Clear from sessionStorage if exists
+            sessionStorage.removeItem('access_token');
+            sessionStorage.removeItem('user_profile');
         } catch (e) {
-            console.error('Failed to clear token:', e);
+            console.error('Failed to clear authentication data:', e);
         }
 
         // Show message before redirect
         this.notificationSystem.showMessage(
-            error.message,
+            error.message || '登录已过期，请重新登录',
             'warning',
             { duration: 3000, closable: true }
         );
 
-        // Redirect to login page
+        // Redirect to login page after a short delay
         setTimeout(() => {
-            this.router.replace('/login');
+            this.router.replace('auth');
         }, 500);
     }
 
