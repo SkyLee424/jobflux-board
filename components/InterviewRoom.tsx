@@ -30,6 +30,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
   
   // Speech Synthesis Refs
   const synthRef = useRef<SpeechSynthesis>(window.speechSynthesis);
+  const initialized = useRef(false);
 
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
@@ -178,6 +179,9 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
   };
 
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+
     navigator.mediaDevices.getUserMedia({ video: true, audio: false })
       .then(stream => {
         if (videoRef.current) videoRef.current.srcObject = stream;

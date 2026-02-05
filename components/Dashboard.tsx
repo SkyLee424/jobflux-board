@@ -91,8 +91,15 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
   const [trends, setTrends] = useState<Record<number, TrendsResponse>>({});
   const [isLoadingAbilities, setIsLoadingAbilities] = useState(true);
 
+  const initializedHistory = useRef(false);
+  const initializedAbilities = useRef(false);
+  const initializedTrends = useRef(false);
+
   // Load interview history on mount
   useEffect(() => {
+    if (initializedHistory.current) return;
+    initializedHistory.current = true;
+
     const loadHistory = async () => {
       try {
         setIsLoading(true);
@@ -110,6 +117,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
 
   // Load ability assessment data on mount
   useEffect(() => {
+    if (initializedAbilities.current) return;
+    initializedAbilities.current = true;
+
     const loadAbilityData = async () => {
       try {
         setIsLoadingAbilities(true);
@@ -127,9 +137,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
         const abilitiesData = await abilityService.getAllAbilities();
         setAbilities(abilitiesData);
         
-        // Load trends for current time range
-        const trendsData = await abilityService.getAllTrends(timeRange);
-        setTrends(trendsData);
+        // Note: Trends will be loaded by the timeRange effect
       } catch (error) {
         console.error('Failed to load ability data:', error);
       } finally {
@@ -141,6 +149,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, onStartNew, onViewResult, o
 
   // Reload trends when time range changes
   useEffect(() => {
+    // Skip the first render, let the component initialize first
+    if (!initializedTrends.current) {
+      initializedTrends.current = true;
+    }
+    
     const loadTrends = async () => {
       try {
         const trendsData = await abilityService.getAllTrends(timeRange);

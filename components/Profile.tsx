@@ -32,9 +32,14 @@ const Profile: React.FC<ProfileProps> = ({ user, config, onUpdateUser, onUpdateR
   const [showPreview, setShowPreview] = useState(!!config.resumeFileData || !!config.resumeText);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState<string | null>(null);
+  
+  const initialized = useRef(false);
 
   // Load existing resume data on mount
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+    
     const loadResumeData = async () => {
       try {
         const data = await resumeService.getResume();

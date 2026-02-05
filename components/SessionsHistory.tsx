@@ -98,8 +98,13 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({ onBack, onViewResult 
     return localStorage.getItem('jobflux-sessions-filter-stress') || 'All';
   });
 
+  const initialized = useRef(false);
+
   // Load interview history on mount
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+
     const loadHistory = async () => {
       try {
         setIsLoading(true);

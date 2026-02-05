@@ -14,8 +14,12 @@ const HardwareCheck: React.FC<HardwareCheckProps> = ({ onNext, onBack }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const initialized = useRef(false);
 
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+
     const initHardware = async () => {
       try {
         const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });

@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer } from 'recharts';
 import { EvaluationMetrics } from '../types';
 import { RADAR_KEYS } from '../constants';
@@ -18,8 +18,12 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({ interviewId, 
   const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [jobDescription, setJobDescription] = useState<string>('');
+  const initialized = useRef(false);
 
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
     
     const loadInterviewData = async () => {

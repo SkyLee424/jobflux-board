@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, Cog, Server, Mic, CheckCircle2, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from '../App';
 import { configurationService, type LLMConfiguration, type LLMConfigurationRequest } from '../services/configuration';
@@ -40,7 +40,11 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = ({ onBac
     { value: 4, label: 'Ollama' }
   ];
 
+  const initialized = useRef(false);
+
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
     loadConfigurations();
   }, []);
 
