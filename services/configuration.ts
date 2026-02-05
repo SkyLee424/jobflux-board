@@ -1,5 +1,7 @@
 // Configuration Service for LLM provider management
 import { basicServiceAPIClient } from './api';
+import { BaseService } from './base-service';
+import { ErrorManager } from './error-handling';
 
 // LLM Configuration types
 export interface LLMConfiguration {
@@ -27,13 +29,20 @@ export interface LLMPingResult {
 /**
  * ConfigurationService handles LLM provider configuration management
  */
-export class ConfigurationService {
+export class ConfigurationService extends BaseService {
+    constructor(errorManager?: ErrorManager | null) {
+        super(errorManager);
+    }
+
     /**
      * Get current LLM provider configurations
      * @returns Array of LLM configurations
      */
     async getLLMConfigurations(): Promise<LLMConfiguration[]> {
-        return await basicServiceAPIClient.get<LLMConfiguration[]>('/configurations/llm');
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<LLMConfiguration[]>('/configurations/llm'),
+            'config-llm-get'
+        );
     }
 
     /**
@@ -42,7 +51,10 @@ export class ConfigurationService {
      * @returns void
      */
     async updateLLMConfiguration(config: LLMConfigurationRequest): Promise<void> {
-        await basicServiceAPIClient.put<void>('/configurations/llm', config);
+        await this.handleAPICall(
+            () => basicServiceAPIClient.put<void>('/configurations/llm', config),
+            'config-llm-update'
+        );
     }
 
     /**
@@ -50,7 +62,10 @@ export class ConfigurationService {
      * @returns Array of ping results for all configured LLM types
      */
     async pingLLMProviders(): Promise<LLMPingResult[]> {
-        return await basicServiceAPIClient.post<LLMPingResult[]>('/configurations/llm/ping');
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.post<LLMPingResult[]>('/configurations/llm/ping'),
+            'config-llm-ping'
+        );
     }
 
     /**

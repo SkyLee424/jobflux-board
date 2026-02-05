@@ -1,5 +1,7 @@
 // Ability Assessment Service for jobflux-service integration
 import { basicServiceAPIClient } from './api';
+import { BaseService } from './base-service';
+import { ErrorManager } from './error-handling';
 
 // Dimension data structure
 export interface Dimension {
@@ -47,13 +49,20 @@ export interface TagsResponse {
 /**
  * AbilityService class for ability assessment operations
  */
-export class AbilityService {
+export class AbilityService extends BaseService {
+    constructor(errorManager?: ErrorManager | null) {
+        super(errorManager);
+    }
+
     /**
      * Get list of all ability dimensions
      * @returns Promise with dimensions list
      */
     async getDimensions(): Promise<DimensionsResponse> {
-        return await basicServiceAPIClient.get<DimensionsResponse>('/abilities/dimensions');
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<DimensionsResponse>('/abilities/dimensions'),
+            'ability-dimensions'
+        );
     }
 
     /**
@@ -61,7 +70,10 @@ export class AbilityService {
      * @returns Promise with tags list
      */
     async getTags(): Promise<TagsResponse> {
-        return await basicServiceAPIClient.get<TagsResponse>('/abilities/tags');
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<TagsResponse>('/abilities/tags'),
+            'ability-tags'
+        );
     }
 
     /**
@@ -74,8 +86,11 @@ export class AbilityService {
             throw new Error('Invalid dimension type. Must be between 1 and 5.');
         }
 
-        return await basicServiceAPIClient.get<AbilitiesResponse>(
-            `/abilities?dimension_type=${dimensionType}`
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<AbilitiesResponse>(
+                `/abilities?dimension_type=${dimensionType}`
+            ),
+            'ability-scores'
         );
     }
 
@@ -97,8 +112,11 @@ export class AbilityService {
             throw new Error('Invalid range. Must be "7d" or "30d".');
         }
 
-        return await basicServiceAPIClient.get<TrendsResponse>(
-            `/abilities/trends?dimension_type=${dimensionType}&range=${range}`
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<TrendsResponse>(
+                `/abilities/trends?dimension_type=${dimensionType}&range=${range}`
+            ),
+            'ability-trends'
         );
     }
 

@@ -1,5 +1,7 @@
 // Resume Service for jobflux-service integration
 import { basicServiceAPIClient, cognitiveServiceAPIClient } from './api';
+import { BaseService } from './base-service';
+import { ErrorManager } from './error-handling';
 
 // Resume service request/response types
 
@@ -61,16 +63,23 @@ export interface PollingOptions {
 /**
  * ResumeService handles resume parsing and management
  */
-export class ResumeService {
+export class ResumeService extends BaseService {
+    constructor(errorManager?: ErrorManager | null) {
+        super(errorManager);
+    }
+
     /**
      * Parse resume file
      * @param fileId - File ID of the uploaded resume
      * @returns Resume parse response with resume_id and initial status
      */
     async parseResume(fileId: number): Promise<ResumeParseResponse> {
-        return await cognitiveServiceAPIClient.post<ResumeParseResponse>(
-            '/cognitive/resumes/parse',
-            { file_id: fileId }
+        return await this.handleAPICall(
+            () => cognitiveServiceAPIClient.post<ResumeParseResponse>(
+                '/cognitive/resumes/parse',
+                { file_id: fileId }
+            ),
+            'resume-parse'
         );
     }
 
@@ -79,7 +88,10 @@ export class ResumeService {
      * @returns Resume data with parsed content
      */
     async getResume(): Promise<ResumeData> {
-        return await basicServiceAPIClient.get<ResumeData>('/resumes');
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<ResumeData>('/resumes'),
+            'resume-get'
+        );
     }
 
     /**

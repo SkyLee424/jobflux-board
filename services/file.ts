@@ -1,5 +1,7 @@
 // File Service for jobflux-service integration
 import { basicServiceAPIClient } from './api';
+import { BaseService } from './base-service';
+import { ErrorManager } from './error-handling';
 
 // File service request/response types
 
@@ -66,14 +68,21 @@ export type UploadProgressCallback = (progress: number) => void;
 /**
  * FileService handles file upload, download, and management
  */
-export class FileService {
+export class FileService extends BaseService {
+    constructor(errorManager?: ErrorManager | null) {
+        super(errorManager);
+    }
+
     /**
      * Get presigned URL for file upload
      * @param fileInfo - File information (name and content type)
      * @returns Upload URL response with file_id and presigned URL
      */
     async getUploadURL(fileInfo: FileUploadRequest): Promise<UploadURLResponse> {
-        return await basicServiceAPIClient.post<UploadURLResponse>('/files', fileInfo);
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.post<UploadURLResponse>('/files', fileInfo),
+            'file-upload-url'
+        );
     }
 
     /**
@@ -132,7 +141,10 @@ export class FileService {
      * @returns void
      */
     async finalizeUpload(fileId: string): Promise<void> {
-        await basicServiceAPIClient.post<void>('/files/finalize', { file_id: Number(fileId) });
+        await this.handleAPICall(
+            () => basicServiceAPIClient.post<void>('/files/finalize', { file_id: Number(fileId) }),
+            'file-finalize'
+        );
     }
 
     /**
@@ -141,7 +153,10 @@ export class FileService {
      * @returns Download URL response with presigned URL
      */
     async getDownloadURL(fileId: string): Promise<DownloadURLResponse> {
-        return await basicServiceAPIClient.get<DownloadURLResponse>(`/files/${fileId}/download`);
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<DownloadURLResponse>(`/files/${fileId}/download`),
+            'file-download-url'
+        );
     }
 
     /**
@@ -150,7 +165,10 @@ export class FileService {
      * @returns File metadata information
      */
     async getFileMetadata(fileId: string): Promise<FileMetadata> {
-        return await basicServiceAPIClient.get<FileMetadata>(`/files/${fileId}`);
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<FileMetadata>(`/files/${fileId}`),
+            'file-metadata'
+        );
     }
 
     /**

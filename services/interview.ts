@@ -1,5 +1,7 @@
 // Interview Service for jobflux-service integration
 import { basicServiceAPIClient } from './api';
+import { BaseService } from './base-service';
+import { ErrorManager } from './error-handling';
 
 // Interview request/response types
 export interface InterviewCreateRequest {
@@ -65,14 +67,21 @@ export interface ChatHistoryResponse {
 /**
  * InterviewService handles interview session management
  */
-export class InterviewService {
+export class InterviewService extends BaseService {
+    constructor(errorManager?: ErrorManager | null) {
+        super(errorManager);
+    }
+
     /**
      * Create a new interview session
      * @param config - Interview configuration
      * @returns Interview response with interview_id and status
      */
     async createInterview(config: InterviewCreateRequest): Promise<InterviewResponse> {
-        return await basicServiceAPIClient.post<InterviewResponse>('/interviews', config);
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.post<InterviewResponse>('/interviews', config),
+            'interview-create'
+        );
     }
 
     /**
@@ -81,7 +90,10 @@ export class InterviewService {
      * @returns void
      */
     async terminateInterview(interviewId: string): Promise<void> {
-        await basicServiceAPIClient.patch<void>(`/interviews/${interviewId}/terminate`);
+        await this.handleAPICall(
+            () => basicServiceAPIClient.patch<void>(`/interviews/${interviewId}/terminate`),
+            'interview-terminate'
+        );
     }
 
     /**
@@ -90,7 +102,10 @@ export class InterviewService {
      * @returns Interview result with evaluation metrics
      */
     async getInterviewResults(interviewId: string): Promise<InterviewResult> {
-        return await basicServiceAPIClient.get<InterviewResult>(`/interviews/${interviewId}/results`);
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<InterviewResult>(`/interviews/${interviewId}/results`),
+            'interview-results'
+        );
     }
 
     /**
@@ -100,8 +115,11 @@ export class InterviewService {
      */
     async getInterviewHistory(pagination: PaginationParams): Promise<InterviewHistoryResponse> {
         const { page, size } = pagination;
-        return await basicServiceAPIClient.get<InterviewHistoryResponse>(
-            `/interviews/history?page=${page}&size=${size}`
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<InterviewHistoryResponse>(
+                `/interviews/history?page=${page}&size=${size}`
+            ),
+            'interview-history'
         );
     }
 
@@ -116,8 +134,11 @@ export class InterviewService {
         pagination: PaginationParams
     ): Promise<ChatHistoryResponse> {
         const { page, size } = pagination;
-        return await basicServiceAPIClient.get<ChatHistoryResponse>(
-            `/interviews/${interviewId}/chat_history?page=${page}&size=${size}`
+        return await this.handleAPICall(
+            () => basicServiceAPIClient.get<ChatHistoryResponse>(
+                `/interviews/${interviewId}/chat_history?page=${page}&size=${size}`
+            ),
+            'interview-chat-history'
         );
     }
 }
