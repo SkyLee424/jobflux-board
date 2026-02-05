@@ -2,4 +2,6 @@
 export * from '../error-handling';
 export * from '../error-context';
 export * from '../notification-system';
-export * from '../router';
+export * from '../base-service';
+
+export { PhaseRouter, createRouter, type AppPhase } from '../router';

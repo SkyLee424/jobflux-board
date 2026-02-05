@@ -1,0 +1,121 @@
+// Base Service class for automatic error handling integration
+import { ErrorManager } from './error-handling';
+import { UserFriendlyError, APIErrorHandler, ApiResponse, ApiCode } from './api';
+
+/**
+ * BaseService provides automatic error handling for all service layer API calls
+ * Services should extend this class to inherit error handling capabilities
+ */
+export abstract class BaseService {
+    protected errorManager: ErrorManager | null;
+
+    constructor(errorManager?: ErrorManager | null) {
+        this.errorManager = errorManager || ErrorManager.getInstance();
+    }
+
+    /**
+     * Wrap API calls with automatic error handling
+     * @param apiCall - The API call function to execute
+     * @param source - Optional source identifier for error tracking
+     * @returns Promise with the API call result
+     * @throws Error with user-friendly message after error handling
+     */
+    protected async handleAPICall<T>(
+        apiCall: () => Promise<T>,
+        source?: string
+    ): Promise<T> {
+        try {
+            // Execute the API call
+            const result = await apiCall();
+            return result;
+        } catch (error) {
+            // Handle the error through the error management system
+            await this.handleError(error, source);
+
+            // Re-throw the error for component-level handling
+            throw error;
+        }
+    }
+
+    /**
+     * Handle errors through the ErrorManager
+     * @param error - The error to handle
+     * @param source - Optional source identifier
+     */
+    private async handleError(error: any, source?: string): Promise<void> {
+        // If no error manager is available, skip error handling
+        if (!this.errorManager) {
+            console.warn('ErrorManager not available, skipping error handling');
+            return;
+        }
+
+        try {
+            // Check if error is already a UserFriendlyError
+            if (this.isUserFriendlyError(error)) {
+                await this.errorManager.executeAction(error, source);
+                return;
+            }
+
+            // Try to parse error message as API response
+            const userFriendlyError = this.parseError(error);
+            if (userFriendlyError) {
+                await this.errorManager.executeAction(userFriendlyError, source);
+            }
+        } catch (e) {
+            console.error('Failed to handle error through ErrorManager:', e);
+        }
+    }
+
+    /**
+     * Check if an error is a UserFriendlyError
+     * @param error - The error to check
+     * @returns true if error is UserFriendlyError
+     */
+    private isUserFriendlyError(error: any): error is UserFriendlyError {
+        return (
+            error &&
+            typeof error.code === 'number' &&
+            typeof error.message === 'string' &&
+            typeof error.action === 'string'
+        );
+    }
+
+    /**
+     * Parse generic error into UserFriendlyError
+     * @param error - The error to parse
+     * @returns UserFriendlyError or null
+     */
+    private parseError(error: any): UserFriendlyError | null {
+        // If error has a message property, try to extract error info
+        if (error && error.message) {
+            // Create a mock API response for error handling
+            const mockResponse: ApiResponse = {
+                code: ApiCode.INTERNAL_ERROR,
+                message: error.message,
+                data: null,
+                request_id: '',
+            };
+
+            // Use APIErrorHandler to convert to UserFriendlyError
+            return APIErrorHandler.handle(mockResponse);
+        }
+
+        return null;
+    }
+
+    /**
+     * Set the error manager instance
+     * @param errorManager - The ErrorManager instance to use
+     */
+    setErrorManager(errorManager: ErrorManager | null): void {
+        this.errorManager = errorManager;
+    }
+
+    /**
+     * Get the current error manager instance
+     * @returns The ErrorManager instance or null
+     */
+    getErrorManager(): ErrorManager | null {
+        return this.errorManager;
+    }
+}
