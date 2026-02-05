@@ -307,20 +307,20 @@ export class APIClient {
 
 // SSE Event types
 export interface SSEMessage {
-    type: 'data' | 'control';
+    type: 'chunk' | 'control';
     content: string;
 }
 
 // SSEClient class for Server-Sent Events
 export class SSEClient {
-    private eventSource: EventSource | null = null;
+    private abortController: AbortController | null = null;
     private baseURL: string;
 
     constructor(baseURL: string = '/jobflux-service') {
         this.baseURL = baseURL;
     }
 
-    // Start interview chat with SSE
+    // 使用 fetch 替代 EventSource 以支持 Authorization Header
     async startInterviewChat(
         interviewId: string,
         fileId: string,
@@ -329,58 +329,105 @@ export class SSEClient {
         onComplete: () => void,
         onError: (error: Error) => void
     ): Promise<void> {
-        // Close existing connection
+        // 1. 断开之前的连接
         this.disconnect();
 
-        const url = `${this.baseURL}/cognitive/interviews/${interviewId}/chat?file_id=${fileId}`;
+        // 2. 创建新的 AbortController 用于手动停止请求
+        this.abortController = new AbortController();
+
+        const url = `${this.baseURL}/cognitive/interviews/${interviewId}/chat?user_audio_file_id=${fileId}`;
 
         try {
-            // Note: EventSource doesn't support custom headers directly
-            // For authentication, we may need to pass token as query parameter
-            // or use a different approach for SSE with auth
-            const urlWithAuth = `${url}&token=${encodeURIComponent(token)}`;
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'text/event-stream',
+                },
+                signal: this.abortController.signal,
+            });
 
-            this.eventSource = new EventSource(urlWithAuth);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
 
-            this.eventSource.onmessage = (event) => {
-                try {
-                    const message: SSEMessage = JSON.parse(event.data);
+            if (!response.body) {
+                throw new Error('Response body is null');
+            }
 
-                    if (message.type === 'data') {
-                        onMessage(message.content);
-                    } else if (message.type === 'control') {
-                        if (message.content === 'interview done') {
-                            onComplete();
-                            this.disconnect();
-                        }
-                    }
-                } catch (error) {
-                    console.error('Failed to parse SSE message:', error);
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = ''; // 缓冲区，用于处理被切断的行
+
+            // 3. 循环读取流数据
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) {
+                    onComplete();
+                    break;
                 }
-            };
 
-            this.eventSource.onerror = (event) => {
-                const error = new Error('SSE connection error');
-                onError(error);
-                this.disconnect();
-            };
+                // 解码当前 chunk 并加入缓冲区
+                buffer += decoder.decode(value, { stream: true });
 
-        } catch (error) {
-            onError(error instanceof Error ? error : new Error('Failed to start SSE connection'));
+                // 按 SSE 规范的换行符分隔（通常是 \n\n 或 \n）
+                const parts = buffer.split('\n\n');
+                buffer = parts.pop() || ''; // 最后一部分可能不完整，留到下次处理
+
+                for (const part of parts) {
+                    this.parseSSEPart(part, onMessage, onComplete);
+                }
+            }
+        } catch (error: any) {
+            if (error.name === 'AbortError') {
+                console.log('SSE connection aborted by user');
+            } else {
+                onError(error instanceof Error ? error : new Error('SSE connection error'));
+            }
+            this.disconnect();
         }
     }
 
-    // Disconnect SSE connection
+    /**
+     * 解析 SSE 数据段
+     * 假设后端格式为标准的 data: ... 或者你代码中定义的 type/content 结构
+     */
+    private parseSSEPart(
+        part: string,
+        onMessage: (data: string) => void,
+        onComplete: () => void
+    ): void {
+        const lines = part.split('\n');
+        let eventName = '';
+        let dataContent = '';
+
+        for (let line of lines) {
+            line = line.trim();
+            if (line.startsWith('event:')) {
+                eventName = line.substring(6).trim();
+            } else if (line.startsWith('data:')) {
+                dataContent = line.substring(5).trim();
+            }
+        }
+
+        if (eventName === 'chunk' && dataContent) {
+            // 去除 data 可能包含的引号（取决于后端序列化方式）
+            const cleanContent = dataContent.replace(/^"(.*)"$/, '$1'); 
+            onMessage(cleanContent);
+        }
+    }
+
+    // 断开连接：通过终止 fetch 请求实现
     disconnect(): void {
-        if (this.eventSource) {
-            this.eventSource.close();
-            this.eventSource = null;
+        if (this.abortController) {
+            this.abortController.abort();
+            this.abortController = null;
         }
     }
 
-    // Check if connected
+    // 检查是否正在连接（AbortController 存在代表正在请求中）
     isConnected(): boolean {
-        return this.eventSource !== null && this.eventSource.readyState === EventSource.OPEN;
+        return this.abortController !== null;
     }
 }
 

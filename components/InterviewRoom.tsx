@@ -1,9 +1,11 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { GoogleGenAI } from '@google/genai';
 import { Mic, LogOut, MessageSquare, History, Loader2, StopCircle, Volume2, AlertCircle, CheckCircle2, Terminal, Sparkles } from 'lucide-react';
 import { InterviewConfig, ChatMessage, InterviewResult } from '../types';
 import { useTranslation } from '../App';
+import { sseClient, basicServiceAPIClient } from '../services/api';
+import { interviewService, InterviewCreateRequest } from '../services/interview';
+import { fileService } from '../services/file';
 
 interface InterviewRoomProps {
   config: InterviewConfig;
@@ -19,36 +21,30 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
   const [state, setState] = useState<RoomState>('IDLE');
   const [interviewerText, setInterviewerText] = useState("");
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
+  const [interviewId, setInterviewId] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const conversationHistoryRef = useRef<any[]>([]);
   const dialogScrollRef = useRef<HTMLDivElement>(null);
-  const isAIGeneratingRef = useRef(false);
+  const transcriptScrollRef = useRef<HTMLDivElement>(null);
   const isExitingRef = useRef(false);
   
   // Speech Synthesis Refs
   const synthRef = useRef<SpeechSynthesis>(window.speechSynthesis);
   const initialized = useRef(false);
 
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
-  // Auto-scroll the dialog to the bottom as text streams to keep only the latest text visible
-  useEffect(() => {
-    if (dialogScrollRef.current) {
-      dialogScrollRef.current.scrollTop = dialogScrollRef.current.scrollHeight;
-    }
-  }, [interviewerText]);
-
-  const startRecording = useCallback(async () => {
-    if (isExitingRef.current) return;
+  const startRecording = useCallback(async (currentId?: string) => {
+    const targetId = currentId || interviewId;
+    
+    if (isExitingRef.current || !targetId) return;
+    
     audioChunksRef.current = [];
     if (synthRef.current) synthRef.current.cancel(); 
     
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (e) => {
@@ -57,25 +53,22 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
 
       mediaRecorder.onstop = async () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const base64Audio = await blobToBase64(audioBlob);
         
         const userMsg: ChatMessage = { role: 'user', content: "[Audio Message]", timestamp: Date.now() };
         setMessages(prev => [...prev, userMsg]);
         
-        const prompt = `You are the interviewer. Continue the technical session. 
-                        Stress Mode: ${config.isStressMode ? "ON - be aggressive, challenge the candidate's technical choices, interrupt politely but firmly." : "OFF - be helpful but professional."}. 
-                        Respond in ${lang === 'zh' ? 'Chinese' : 'English'}. 
-                        Focus on the specific projects and achievements mentioned in the resume summary.`;
+        try {
+          setState('THINKING');
+          const audioFile = new File([audioBlob], `audio_${Date.now()}.webm`, { type: 'audio/webm' });
+          const uploadResult = await fileService.uploadFile(2, audioFile);
+          
+          await processAIResponse(uploadResult.file_id, targetId);
+          
+        } catch (error) {
+          console.error("Audio upload or SSE error:", error);
+          setState('IDLE');
+        }
         
-        const audioPart = { inlineData: { mimeType: 'audio/webm', data: base64Audio } };
-        
-        const nextContents = [
-          ...conversationHistoryRef.current,
-          { role: 'user', parts: [audioPart, { text: prompt }] }
-        ];
-        
-        conversationHistoryRef.current.push({ role: 'user', parts: [audioPart] });
-        processAIResponse(nextContents);
         stream.getTracks().forEach(t => t.stop());
       };
 
@@ -85,7 +78,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
       console.error("Mic Access Error:", err);
       setState('IDLE');
     }
-  }, [config.isStressMode, lang]);
+  }, [interviewId]);
 
   const speakSentence = useCallback((text: string) => {
     if (!text.trim() || !synthRef.current || isExitingRef.current) return;
@@ -101,8 +94,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
 
     utterance.onstart = () => setState('SPEAKING');
     utterance.onend = () => {
-      // Turn Logic: Auto-open mic when AI finishes speaking and text generation is complete
-      if (!synthRef.current.speaking && !isAIGeneratingRef.current) {
+      if (!synthRef.current.speaking && !isExitingRef.current) {
         startRecording();
       }
     };
@@ -110,75 +102,70 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
     synthRef.current.speak(utterance);
   }, [lang, startRecording]);
 
-  const processAIResponse = async (userPayload: string | any[], isInit = false) => {
+  const processAIResponse = async (fileId: string, currentId: string) => {
     setState('THINKING');
     setInterviewerText("");
-    isAIGeneratingRef.current = true;
     if (synthRef.current) synthRef.current.cancel(); 
     
     try {
-      let contents;
-      if (isInit) {
-        contents = [{ role: 'user', parts: [{ text: userPayload as string }] }];
-      } else {
-        contents = userPayload as any[];
-      }
-
-      const responseStream = await ai.models.generateContentStream({
-        model: 'gemini-3-flash-preview',
-        contents: contents
-      });
+      const token = basicServiceAPIClient.getToken();
+      if (!token) throw new Error('No authentication token available');
 
       let fullText = "";
       let sentenceBuffer = "";
       const sentenceRegex = /[.?!。？！\n]/;
 
-      for await (const chunk of responseStream) {
-        const chunkText = chunk.text;
-        fullText += chunkText;
-        sentenceBuffer += chunkText;
-        
-        setInterviewerText(fullText);
-
-        if (sentenceRegex.test(sentenceBuffer)) {
-          const parts = sentenceBuffer.split(/([.?!。？！\n])/);
-          let remainder = "";
-          
-          for (let i = 0; i < parts.length; i += 2) {
-            const sentence = parts[i];
-            const delimiter = parts[i+1] || "";
-            if (delimiter) {
-              const complete = (sentence + delimiter).trim();
-              if (complete) speakSentence(complete);
-            } else {
-              remainder = sentence;
-            }
+      await sseClient.startInterviewChat(
+        currentId,
+        fileId,
+        token,
+        (data: string) => {
+          if (state !== 'SPEAKING') {
+              setState('SPEAKING');
           }
-          sentenceBuffer = remainder;
+
+          fullText += data;
+          sentenceBuffer += data;
+          setInterviewerText(fullText);
+
+          if (sentenceRegex.test(sentenceBuffer)) {
+            const parts = sentenceBuffer.split(/([.?!。？！\n])/);
+            let remainder = "";
+            for (let i = 0; i < parts.length; i += 2) {
+              const sentence = parts[i];
+              const delimiter = parts[i+1] || "";
+              if (delimiter) {
+                const complete = (sentence + delimiter).trim();
+                if (complete) speakSentence(complete);
+              } else {
+                remainder = sentence;
+              }
+            }
+            sentenceBuffer = remainder;
+          }
+        },
+        () => {
+          if (sentenceBuffer.trim()) speakSentence(sentenceBuffer);
+          const assistantMessage: ChatMessage = { role: 'assistant', content: fullText, timestamp: Date.now() };
+          setMessages(prev => [...prev, assistantMessage]);
+          if (!synthRef.current.speaking && !isExitingRef.current) {
+            startRecording();
+          }
+        },
+        (error: Error) => {
+          console.error("SSE Error:", error);
+          setState('IDLE');
         }
-      }
-
-      if (sentenceBuffer.trim()) {
-        speakSentence(sentenceBuffer);
-      }
-
-      isAIGeneratingRef.current = false;
-      const assistantMessage: ChatMessage = { role: 'assistant', content: fullText, timestamp: Date.now() };
-      setMessages(prev => [...prev, assistantMessage]);
-      conversationHistoryRef.current.push({ role: 'assistant', parts: [{ text: fullText }] });
-
-      if (!synthRef.current.speaking && !isAIGeneratingRef.current) {
-         startRecording();
-      }
-
+      );
     } catch (err) {
       console.error("AI Response Error:", err);
-      isAIGeneratingRef.current = false;
       setState('IDLE');
     }
   };
 
   useEffect(() => {
+    isExitingRef.current = false;
+
     if (initialized.current) return;
     initialized.current = true;
 
@@ -188,24 +175,21 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
       }).catch(console.error);
 
     const initInterview = async () => {
-      const prompt = `You are a world-class expert ${config.type} interviewer. 
-        Language: ${lang === 'zh' ? 'Chinese' : 'English'}.
-        Interview Style Preference: ${config.preference}. 
-        Stress Mode: ${config.isStressMode ? "ACTIVE (be sharp, question technical choices, drill into edge cases)" : "INACTIVE"}.
-        
-        Target Context:
-        Job Description: ${config.jobDescription}.
-        Structured Resume Data: ${config.resumeText}.
-        
-        MISSION:
-        Conduct a high-stakes technical interview. 
-        1. Start by greeting the candidate professionally.
-        2. Refer to specific companies or projects mentioned in their structured resume.
-        3. Ask them to introduce themselves in the context of the job they are applying for.
-        
-        Return ONLY the text of your first professional opening question. Keep it concise.`;
+      try {
+        const interviewRequest: InterviewCreateRequest = {
+          job_description: config.jobDescription,
+          interview_type: config.type === 'Technical' ? 1 : 2,
+          interview_preference: config.preference === 'Trivia' ? 1 : config.preference === 'Project-based' ? 2 : 3,
+          is_stress_test: config.isStressMode ? 1 : 0,
+        };
 
-      await processAIResponse(prompt, true);
+        const interviewResponse = await interviewService.createInterview(interviewRequest);
+        console.log('[Init] Interview Created:', interviewResponse.interview_id);
+        setInterviewId(interviewResponse.interview_id);
+      } catch (error) {
+        console.error('Failed to create interview:', error);
+        setState('IDLE');
+      }
     };
 
     initInterview();
@@ -213,56 +197,80 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
     return () => {
       isExitingRef.current = true;
       if (synthRef.current) synthRef.current.cancel();
+      sseClient.disconnect();
       if (videoRef.current && videoRef.current.srcObject) {
         (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
       }
     };
-  }, []);
+  }, [config]); 
+
+  useEffect(() => {
+    if (interviewId && !isExitingRef.current) {
+      const timer = setTimeout(() => {
+        startRecording(interviewId);
+      }, 800);
+      return () => clearTimeout(timer);
+    }
+  }, [interviewId, startRecording]);
+
+  useEffect(() => {
+    if (dialogScrollRef.current) {
+      dialogScrollRef.current.scrollTop = dialogScrollRef.current.scrollHeight;
+    }
+  }, [interviewerText]);
+
+  useEffect(() => {
+    if (transcriptScrollRef.current) {
+      transcriptScrollRef.current.scrollTo({
+        top: transcriptScrollRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
+  }, [messages]); 
 
   const stopRecording = () => {
     if (mediaRecorderRef.current) mediaRecorderRef.current.stop();
   };
 
-  const blobToBase64 = (blob: Blob): Promise<string> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = (reader.result as string).split(',')[1];
-        resolve(base64);
-      };
-      reader.readAsDataURL(blob);
-    });
-  };
-
-  const executeFinish = () => {
+  const executeFinish = async () => {
+    if (!interviewId) return;
     isExitingRef.current = true;
     setState('GENERATING_RESULTS');
     if (synthRef.current) synthRef.current.cancel();
+    sseClient.disconnect();
+    
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
       mediaRecorderRef.current.stop();
     }
     
-    setTimeout(() => {
-      const mockResult: InterviewResult = {
-        id: Math.random().toString(36).substring(2, 11),
+    try {
+      await interviewService.terminateInterview(interviewId);
+      const results = await interviewService.getInterviewResults(interviewId);
+      
+      const mappedResult: InterviewResult = {
+        id: interviewId,
         date: new Date().toISOString(),
         config: config,
         metrics: {
-          technicalDepth: 8.5, 
-          logicalReasoning: 9.0, 
-          communication: 7.5,
-          practicalExperience: 8.2, 
-          professionalism: 8.8,
-          details: { theory: 8.8, stack: 9.2, architecture: 8.0, frontier: 7.5, analysis: 9.5, understanding: 9.0, design: 8.5, resilience: 9.5 }
+          technicalDepth: results.radar_data_snapshot.find(d => d.dimension_id === 1)?.score || 0,
+          logicalReasoning: results.radar_data_snapshot.find(d => d.dimension_id === 2)?.score || 0,
+          communication: results.radar_data_snapshot.find(d => d.dimension_id === 3)?.score || 0,
+          practicalExperience: results.radar_data_snapshot.find(d => d.dimension_id === 4)?.score || 0,
+          professionalism: results.radar_data_snapshot.find(d => d.dimension_id === 5)?.score || 0,
+          details: {}
         },
-        overallFeedback: lang === 'zh' ? "表现非常出色，展现了扎实的技术功底和清晰的逻辑表达能力。" : "Exceptional performance, demonstrating solid technical foundations and clear logical communication.",
-        strengths: lang === 'zh' ? ["技术深度扎实", "逻辑思维严密"] : ["Solid technical depth", "Rigorous logical thinking"],
-        weaknesses: lang === 'zh' ? ["表达可以更精炼", "高并发场景经验待加强"] : ["Could be more concise", "Experience in high-concurrency scenarios could be stronger"],
-        suggestions: lang === 'zh' ? ["多进行模拟面试练习", "深入学习分布式事务"] : ["Practice more mock interviews", "Deepen knowledge of distributed transactions"],
+        overallFeedback: results.overall_feedback,
+        strengths: results.strengths,
+        weaknesses: results.weaknesses,
+        suggestions: results.improvement_suggestions,
         history: messages
       };
-      onFinish(mockResult);
-    }, 1500);
+      
+      onFinish(mappedResult);
+    } catch (error) {
+      console.error('Failed to finish interview:', error);
+      onExit();
+    }
   };
 
   return (
@@ -355,13 +363,8 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
             </div>
 
             <div className="absolute bottom-16 left-1/2 -translate-x-1/2 w-full max-w-4xl px-8 z-20 pointer-events-none flex flex-col items-center">
-               <div 
-                 className="bg-black/60 backdrop-blur-3xl border border-white/5 py-10 px-12 rounded-[3.5rem] shadow-2xl transition-all duration-700 w-full transform animate-in fade-in slide-in-from-bottom-4 h-[180px] overflow-hidden"
-               >
-                  <div 
-                    ref={dialogScrollRef}
-                    className="w-full h-full overflow-hidden text-center flex flex-col scroll-smooth"
-                  >
+               <div className="bg-black/60 backdrop-blur-3xl border border-white/5 py-10 px-12 rounded-[3.5rem] shadow-2xl transition-all duration-700 w-full transform animate-in fade-in slide-in-from-bottom-4 h-[180px] overflow-hidden">
+                  <div ref={dialogScrollRef} className="w-full h-full overflow-hidden text-center flex flex-col scroll-smooth">
                     <div className="mt-auto">
                       {interviewerText ? (
                         <p className="text-xl md:text-3xl text-white/95 leading-snug font-light italic tracking-tight py-2">
@@ -384,16 +387,10 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
                    {t.confirmFinish}
                 </span>
                 <div className="flex items-center gap-2">
-                  <button 
-                    onClick={() => setShowFinishConfirm(false)}
-                    className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-[10px] font-black uppercase transition-colors"
-                  >
+                  <button onClick={() => setShowFinishConfirm(false)} className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-[10px] font-black uppercase transition-colors">
                     {t.back}
                   </button>
-                  <button 
-                    onClick={executeFinish}
-                    className="px-6 py-2 bg-red-500 hover:bg-red-400 text-white rounded-xl text-[10px] font-black uppercase transition-all shadow-lg flex items-center gap-2"
-                  >
+                  <button onClick={executeFinish} className="px-6 py-2 bg-red-500 hover:bg-red-400 text-white rounded-xl text-[10px] font-black uppercase transition-all shadow-lg flex items-center gap-2">
                     <CheckCircle2 className="w-3 h-3" />
                     {t.finishInterview}
                   </button>
@@ -413,6 +410,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
           </div>
         </div>
 
+        {/* Sidebar Transcript */}
         <div className="w-96 border-l border-white/10 flex flex-col bg-black/40 backdrop-blur-md z-30">
           <div className="p-8 border-b border-white/10 flex items-center justify-between">
              <div className="flex items-center gap-4">
@@ -423,7 +421,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({ config, onFinish, onExit 
              </div>
              <Sparkles className="w-4 h-4 text-blue-500 opacity-50" />
           </div>
-          <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
+          <div ref={transcriptScrollRef} className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
             {messages.length === 0 ? (
                <div className="text-center py-32 opacity-10 flex flex-col items-center gap-6">
                   <MessageSquare className="w-16 h-16" />
