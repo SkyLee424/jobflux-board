@@ -24,23 +24,20 @@ export class BasicNotificationSystem implements NotificationSystem {
         const id = generateId();
         const duration = options?.duration ?? 5000;
 
-        // Log message to console for now
-        console.log(`[${type.toUpperCase()}] ${message}`);
-
-        // Auto-hide after duration
-        if (duration > 0) {
-            const timeout = setTimeout(() => {
-                this.hideMessage(id);
-            }, duration);
-            this.messages.set(id, timeout);
-        }
-
         // Dispatch custom event for UI components to listen
         window.dispatchEvent(
             new CustomEvent('notification:message', {
                 detail: { id, message, type, options },
             })
         );
+
+        // Auto-hide after duration (handled by component, but keep timeout for cleanup)
+        if (duration > 0) {
+            const timeout = setTimeout(() => {
+                this.messages.delete(id);
+            }, duration);
+            this.messages.set(id, timeout);
+        }
 
         return id;
     }
@@ -53,23 +50,20 @@ export class BasicNotificationSystem implements NotificationSystem {
         const id = generateId();
         const duration = options?.duration ?? 0;
 
-        // Log notification to console
-        console.log(`[NOTIFICATION] ${title}: ${message}`);
-
-        // Auto-hide after duration if specified
-        if (duration > 0) {
-            const timeout = setTimeout(() => {
-                this.hideNotification(id);
-            }, duration);
-            this.notifications.set(id, timeout);
-        }
-
         // Dispatch custom event for UI components
         window.dispatchEvent(
             new CustomEvent('notification:notify', {
                 detail: { id, title, message, options },
             })
         );
+
+        // Auto-hide after duration if specified (handled by component, but keep timeout for cleanup)
+        if (duration > 0) {
+            const timeout = setTimeout(() => {
+                this.notifications.delete(id);
+            }, duration);
+            this.notifications.set(id, timeout);
+        }
 
         return id;
     }
@@ -80,9 +74,6 @@ export class BasicNotificationSystem implements NotificationSystem {
         options?: RetryOptions
     ): string {
         const id = generateId();
-
-        // Log retry prompt
-        console.log(`[RETRY] ${message}`);
 
         // Dispatch custom event with retry callback
         window.dispatchEvent(
@@ -132,3 +123,7 @@ export class BasicNotificationSystem implements NotificationSystem {
         this.notifications.clear();
     }
 }
+
+// Export singleton instance
+export const notificationSystem = new BasicNotificationSystem();
+
