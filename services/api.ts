@@ -327,7 +327,8 @@ export class SSEClient {
         token: string,
         onMessage: (data: string) => void,
         onComplete: () => void,
-        onError: (error: Error) => void
+        onError: (error: Error) => void,
+        onControl?: (data: string) => void
     ): Promise<void> {
         // 1. 断开之前的连接
         this.disconnect();
@@ -375,7 +376,7 @@ export class SSEClient {
                 buffer = parts.pop() || ''; // 最后一部分可能不完整，留到下次处理
 
                 for (const part of parts) {
-                    this.parseSSEPart(part, onMessage, onComplete);
+                    this.parseSSEPart(part, onMessage, onComplete, onControl);
                 }
             }
         } catch (error: any) {
@@ -395,7 +396,8 @@ export class SSEClient {
     private parseSSEPart(
         part: string,
         onMessage: (data: string) => void,
-        onComplete: () => void
+        onComplete: () => void,
+        onControl?: (data: string) => void
     ): void {
         const lines = part.split('\n');
         let eventName = '';
@@ -412,8 +414,12 @@ export class SSEClient {
 
         if (eventName === 'chunk' && dataContent) {
             // 去除 data 可能包含的引号（取决于后端序列化方式）
-            const cleanContent = dataContent.replace(/^"(.*)"$/, '$1'); 
+            const cleanContent = dataContent.replace(/^"(.*)"$/, '$1');
             onMessage(cleanContent);
+        } else if (eventName === 'control' && dataContent && onControl) {
+            // 处理 control 类型消息
+            const cleanContent = dataContent.replace(/^"(.*)"$/, '$1');
+            onControl(cleanContent);
         }
     }
 
