@@ -110,8 +110,11 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
     return () => {
       if (audioRef.current) {
         audioRef.current.pause();
+        audioRef.current.src = "";
         audioRef.current = null;
       }
+      setPlayingAudioId(null);
+      setLoadingAudioId(null);
     };
   }, [interviewId, navigate]);
 
@@ -192,6 +195,17 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
     const secs = Math.floor(seconds % 60);
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
+
+  // 独立的音频清理 effect - 在组件卸载时清理
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+        audioRef.current = null;
+      }
+    };
+  }, []);
 
   if (isLoading || !result) {
     return (

@@ -336,6 +336,12 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
           .getTracks()
           .forEach((track) => track.stop());
       }
+      // 清理音频播放
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setPlayingAudioId(null);
     };
   }, [config, effectiveInterviewId, navigate]);
 
@@ -511,6 +517,17 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
     return () => clearTimeout(timer);
   }, [sessionFinishedModal, handleSessionFinished]);
+
+  // 独立的音频清理 effect - 在组件卸载时清理
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+        audioRef.current = null;
+      }
+    };
+  }, []);
 
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] text-white flex flex-col font-sans overflow-hidden">
