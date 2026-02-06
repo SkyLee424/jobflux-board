@@ -155,8 +155,8 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
       }
 
       const response = await interviewService.getInterviewHistory(params);
-      setHistory(response.list);
-      setTotalCount(response.total);
+      setHistory(response.list || []);
+      setTotalCount(response.total || 0);
       setCurrentPage(page);
     } catch (error) {
       console.error("Failed to load interview history:", error);
@@ -475,7 +475,7 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
                 <div className="flex items-center justify-between pt-6 border-t border-gray-100 dark:border-white/5">
                   <div className="flex -space-x-2">
                     {h.radar_data_snapshot &&
-                      h.radar_data_snapshot.slice(0, 3).map((d, i) => (
+                      (h.radar_data_snapshot || []).slice(0, 3).map((d, i) => (
                         <div
                           key={i}
                           className="w-6 h-6 rounded-full border-2 border-white dark:border-black bg-blue-500/20 text-blue-600 text-[8px] font-black flex items-center justify-center"

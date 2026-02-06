@@ -270,13 +270,13 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
             );
 
             // Convert API chat history to ChatMessage format
-            const convertedMessages: ChatMessage[] = chatHistory.list.map(
-              (msg) => ({
-                role: msg.role === 1 ? "user" : "assistant",
-                content: msg.content,
-                timestamp: new Date(msg.created_at).getTime(),
-              }),
-            );
+            const convertedMessages: ChatMessage[] = (
+              chatHistory.list || []
+            ).map((msg) => ({
+              role: msg.role === 1 ? "user" : "assistant",
+              content: msg.content,
+              timestamp: new Date(msg.created_at).getTime(),
+            }));
 
             setMessages(convertedMessages);
           } catch (error) {

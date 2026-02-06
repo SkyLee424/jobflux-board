@@ -185,8 +185,8 @@ const Dashboard: React.FC<DashboardProps> = ({
           abilityService.getTags(),
         ]);
 
-        setDimensions(dimensionsData.dimensions);
-        setTags(tagsData.tags);
+        setDimensions(dimensionsData.dimensions || []);
+        setTags(tagsData.tags || []);
 
         // Load abilities for all dimensions
         const abilitiesData = await abilityService.getAllAbilities();
@@ -239,11 +239,11 @@ const Dashboard: React.FC<DashboardProps> = ({
         metrics[rk.key] = abilityData.weighted_score;
 
         // Map tag scores to sub-metrics
-        abilityData.abilities.forEach((ability) => {
-          const tag = tags.find((t) => t.id === ability.tag_id);
+        (abilityData.abilities || []).forEach((ability) => {
+          const tag = (tags || []).find((t) => t.id === ability.tag_id);
           if (tag) {
             // Find the sub-metric index for this tag within its dimension
-            const tagIndexInDimension = tags
+            const tagIndexInDimension = (tags || [])
               .filter((t) => t.dimension_id === dimensionId)
               .findIndex((t) => t.id === ability.tag_id);
 
@@ -309,8 +309,8 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
 
     // Map API trend data to chart format with grades
-    return trendResponse.labels.map((label, index) => {
-      const score = trendResponse.scores[index] || 0;
+    return (trendResponse.labels || []).map((label, index) => {
+      const score = (trendResponse.scores || [])[index] || 0;
       const grade = getGrade(score);
       // Convert grade to numeric value for chart display
       const gradeValue =

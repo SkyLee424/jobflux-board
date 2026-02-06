@@ -70,7 +70,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
           interviewService.getChatHistory(interviewId, { page: 1, size: 100 }),
         ]);
         setResult(resultData);
-        setChatHistory(chatData.list);
+        setChatHistory(chatData.list || []);
         // Job description would need to be stored separately or retrieved from interview config
         // For now, we'll leave it empty as the API doesn't return it in results
       } catch (error) {
@@ -182,7 +182,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
     radarData: Array<{ dimension_id: number; score: number }>,
   ): EvaluationMetrics => {
     const metrics: any = { details: {} };
-    radarData.forEach((item) => {
+    (radarData || []).forEach((item) => {
       const dimensionKey = RADAR_KEYS[item.dimension_id - 1]?.key;
       if (dimensionKey) {
         metrics[dimensionKey] = item.score;
@@ -191,7 +191,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
     return metrics as EvaluationMetrics;
   };
 
-  const metrics = convertToMetrics(result.radar_data_snapshot);
+  const metrics = convertToMetrics(result.radar_data_snapshot || []);
 
   const radarData = RADAR_KEYS.map((rk) => ({
     subject: t[rk.key as keyof typeof t] || rk.label,
@@ -344,7 +344,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
           </h3>
           <ul className="space-y-5">
             {result.strengths && result.strengths.length > 0 ? (
-              result.strengths.map((s, i) => (
+              (result.strengths || []).map((s, i) => (
                 <li
                   key={i}
                   className="flex gap-4 text-gray-700 dark:text-gray-300 items-start"
@@ -372,7 +372,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
           </h3>
           <ul className="space-y-5">
             {result.weaknesses && result.weaknesses.length > 0 ? (
-              result.weaknesses.map((w, i) => (
+              (result.weaknesses || []).map((w, i) => (
                 <li
                   key={i}
                   className="flex gap-4 text-gray-700 dark:text-gray-300 items-start"
@@ -400,7 +400,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {result.improvement_suggestions &&
           result.improvement_suggestions.length > 0 ? (
-            result.improvement_suggestions.map((s, i) => (
+            (result.improvement_suggestions || []).map((s, i) => (
               <div
                 key={i}
                 className="bg-white dark:bg-black/40 p-6 rounded-3xl border border-gray-200 dark:border-white/10 shadow-sm hover:border-blue-500 dark:hover:border-blue-400 transition-colors group"
@@ -449,7 +449,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
         <div className="flex-1 overflow-y-auto px-8 md:px-10 pb-8 custom-scrollbar">
           <div className="space-y-8 max-w-5xl mx-auto">
             {chatHistory && chatHistory.length > 0 ? (
-              chatHistory.map((msg, idx) => {
+              (chatHistory || []).map((msg, idx) => {
                 const isAudio = msg.role === 1 && isFileId(msg.content);
                 const fileId = isAudio ? msg.content.trim() : null;
                 const isPlaying = fileId && playingAudioId === fileId;
