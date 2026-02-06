@@ -68,20 +68,36 @@
         }
 
         /* Toast notification animations */
-        @keyframes slide-in {
+        @keyframes fade-in {
             from {
-                transform: translateX(100%);
                 opacity: 0;
+                transform: scale(0.95);
             }
 
             to {
-                transform: translateX(0);
                 opacity: 1;
+                transform: scale(1);
             }
         }
 
-        .animate-slide-in {
-            animation: slide-in 0.3s ease-out;
+        @keyframes fade-out {
+            from {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            to {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fade-in 0.3s ease-out;
+        }
+
+        .animate-fade-out {
+            animation: fade-out 0.2s ease-in;
         }
     </style>
     <script type="importmap">

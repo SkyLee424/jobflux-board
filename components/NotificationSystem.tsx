@@ -49,6 +49,10 @@ export function NotificationSystem() {
   const [notifications, setNotifications] = useState<NotificationState[]>([]);
   const [retryPrompts, setRetryPrompts] = useState<RetryPromptState[]>([]);
 
+  const MAX_MESSAGES = 3;
+  const MAX_NOTIFICATIONS = 3;
+  const MAX_RETRY_PROMPTS = 3;
+
   // Handle message events
   useEffect(() => {
     const handleMessage = (event: Event) => {
@@ -64,7 +68,14 @@ export function NotificationSystem() {
         duration: options?.duration ?? 5000,
       };
 
-      setMessages((prev) => [...prev, newMessage]);
+      setMessages((prev) => {
+        const updated = [...prev, newMessage];
+        // If exceeds limit, remove oldest messages
+        if (updated.length > MAX_MESSAGES) {
+          return updated.slice(updated.length - MAX_MESSAGES);
+        }
+        return updated;
+      });
     };
 
     const handleHideMessage = (event: Event) => {
@@ -99,7 +110,14 @@ export function NotificationSystem() {
         actions: options?.actions,
       };
 
-      setNotifications((prev) => [...prev, newNotification]);
+      setNotifications((prev) => {
+        const updated = [...prev, newNotification];
+        // If exceeds limit, remove oldest notifications
+        if (updated.length > MAX_NOTIFICATIONS) {
+          return updated.slice(updated.length - MAX_NOTIFICATIONS);
+        }
+        return updated;
+      });
     };
 
     const handleHideNotification = (event: Event) => {
@@ -141,7 +159,14 @@ export function NotificationSystem() {
         retryFailed: false,
       };
 
-      setRetryPrompts((prev) => [...prev, newRetryPrompt]);
+      setRetryPrompts((prev) => {
+        const updated = [...prev, newRetryPrompt];
+        // If exceeds limit, remove oldest retry prompts
+        if (updated.length > MAX_RETRY_PROMPTS) {
+          return updated.slice(updated.length - MAX_RETRY_PROMPTS);
+        }
+        return updated;
+      });
     };
 
     window.addEventListener("notification:retry", handleRetry);
@@ -263,11 +288,7 @@ function MessageContainer({ messages, onRemove }: MessageContainerProps) {
       {topMessages.length > 0 && (
         <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 flex flex-col gap-2 max-w-md w-full px-4">
           {topMessages.map((message) => (
-            <MessageItem
-              key={message.id}
-              message={message}
-              onRemove={onRemove}
-            />
+            <MessageItem message={message} onRemove={onRemove} />
           ))}
         </div>
       )}
@@ -276,11 +297,7 @@ function MessageContainer({ messages, onRemove }: MessageContainerProps) {
       {bottomMessages.length > 0 && (
         <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 flex flex-col gap-2 max-w-md w-full px-4">
           {bottomMessages.map((message) => (
-            <MessageItem
-              key={message.id}
-              message={message}
-              onRemove={onRemove}
-            />
+            <MessageItem message={message} onRemove={onRemove} />
           ))}
         </div>
       )}
@@ -289,11 +306,7 @@ function MessageContainer({ messages, onRemove }: MessageContainerProps) {
       {centerMessages.length > 0 && (
         <div className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50 flex flex-col gap-2 max-w-md w-full px-4">
           {centerMessages.map((message) => (
-            <MessageItem
-              key={message.id}
-              message={message}
-              onRemove={onRemove}
-            />
+            <MessageItem message={message} onRemove={onRemove} />
           ))}
         </div>
       )}
@@ -308,15 +321,23 @@ interface MessageItemProps {
 }
 
 function MessageItem({ message, onRemove }: MessageItemProps) {
+  const [isExiting, setIsExiting] = useState(false);
+
   useEffect(() => {
     if (message.duration > 0) {
       const timer = setTimeout(() => {
-        onRemove(message.id);
+        setIsExiting(true);
+        setTimeout(() => onRemove(message.id), 200);
       }, message.duration);
 
       return () => clearTimeout(timer);
     }
   }, [message.id, message.duration, onRemove]);
+
+  const handleClose = () => {
+    setIsExiting(true);
+    setTimeout(() => onRemove(message.id), 200);
+  };
 
   const getIcon = () => {
     switch (message.type) {
@@ -332,25 +353,27 @@ function MessageItem({ message, onRemove }: MessageItemProps) {
   const getBackgroundColor = () => {
     switch (message.type) {
       case "error":
-        return "bg-red-50 border-red-200";
+        return "bg-white dark:bg-[#1a1a1a] border-gray-300 dark:border-gray-700";
       case "warning":
-        return "bg-yellow-50 border-yellow-200";
+        return "bg-white dark:bg-[#1a1a1a] border-gray-200 dark:border-gray-600";
       case "info":
-        return "bg-blue-50 border-blue-200";
+        return "bg-white dark:bg-[#1a1a1a] border-gray-200 dark:border-gray-700";
     }
   };
 
   return (
     <div
-      className={`flex items-start gap-3 p-4 rounded-lg border shadow-lg animate-slide-in ${getBackgroundColor()}`}
+      className={`flex items-start gap-3 p-4 rounded-lg border shadow-lg ${isExiting ? "animate-fade-out" : "animate-fade-in"} ${getBackgroundColor()}`}
       role="alert"
     >
       <div className="flex-shrink-0 mt-0.5">{getIcon()}</div>
-      <div className="flex-1 text-sm text-gray-800">{message.message}</div>
+      <div className="flex-1 text-sm text-gray-900 dark:text-gray-100">
+        {message.message}
+      </div>
       {message.closable && (
         <button
-          onClick={() => onRemove(message.id)}
-          className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors"
+          onClick={handleClose}
+          className="flex-shrink-0 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
           aria-label="Close message"
         >
           <X className="w-4 h-4" />
@@ -375,11 +398,7 @@ function NotificationContainer({
   return (
     <div className="fixed top-4 right-4 z-50 flex flex-col gap-3 max-w-sm">
       {notifications.map((notification) => (
-        <NotificationItem
-          key={notification.id}
-          notification={notification}
-          onRemove={onRemove}
-        />
+        <NotificationItem notification={notification} onRemove={onRemove} />
       ))}
     </div>
   );
@@ -392,37 +411,54 @@ interface NotificationItemProps {
 }
 
 function NotificationItem({ notification, onRemove }: NotificationItemProps) {
+  const [isExiting, setIsExiting] = useState(false);
+
+  const handleClose = () => {
+    setIsExiting(true);
+    setTimeout(() => onRemove(notification.id), 200);
+  };
+
+  const handleActionClick = (action: {
+    label: string;
+    onClick: () => void;
+  }) => {
+    action.onClick();
+    setIsExiting(true);
+    setTimeout(() => onRemove(notification.id), 200);
+  };
+
   return (
     <div
-      className="bg-white border border-orange-200 rounded-lg shadow-lg p-4 animate-slide-in"
+      className={`bg-white dark:bg-[#1a1a1a] border border-gray-300 dark:border-gray-700 rounded-lg shadow-lg p-4 ${isExiting ? "animate-fade-out" : "animate-fade-in"}`}
       role="alert"
     >
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex items-center gap-2">
-          <AlertTriangle className="w-5 h-5 text-orange-500" />
-          <h3 className="font-semibold text-gray-900">{notification.title}</h3>
+          <AlertTriangle className="w-5 h-5 text-gray-900 dark:text-white" />
+          <h3 className="font-semibold text-gray-900 dark:text-white">
+            {notification.title}
+          </h3>
         </div>
         {notification.closable && (
           <button
-            onClick={() => onRemove(notification.id)}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            onClick={handleClose}
+            className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
             aria-label="Close notification"
           >
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
-      <p className="text-sm text-gray-700 mb-3">{notification.message}</p>
+      <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">
+        {notification.message}
+      </p>
       {notification.actions && notification.actions.length > 0 && (
         <div className="flex gap-2">
           {notification.actions.map((action, index) => (
             <button
               key={index}
-              onClick={() => {
-                action.onClick();
-                onRemove(notification.id);
-              }}
-              className="flex items-center gap-1 px-3 py-1.5 text-sm bg-orange-500 text-white rounded hover:bg-orange-600 transition-colors"
+              onClick={() => handleActionClick(action)}
+              className="flex items-center gap-1 px-3 py-1.5 text-sm bg-gray-900 dark:bg-white text-white dark:text-black rounded hover:bg-gray-700 dark:hover:bg-gray-200 transition-colors"
             >
               <Settings className="w-4 h-4" />
               {action.label}
@@ -452,7 +488,6 @@ function RetryPromptContainer({
     <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-3 max-w-sm">
       {retryPrompts.map((prompt) => (
         <RetryPromptItem
-          key={prompt.id}
           prompt={prompt}
           onRetry={onRetry}
           onRemove={onRemove}
@@ -470,42 +505,54 @@ interface RetryPromptItemProps {
 }
 
 function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
+  const [isExiting, setIsExiting] = useState(false);
   const canRetry =
     prompt.currentRetry < prompt.maxRetries && !prompt.retryFailed;
   const allRetriesExhausted =
     prompt.currentRetry >= prompt.maxRetries || prompt.retryFailed;
 
+  const handleClose = () => {
+    setIsExiting(true);
+    setTimeout(() => onRemove(prompt.id), 200);
+  };
+
   return (
     <div
-      className="bg-white border border-red-200 rounded-lg shadow-lg p-4 animate-slide-in"
+      className={`bg-white dark:bg-[#1a1a1a] border border-gray-300 dark:border-gray-700 rounded-lg shadow-lg p-4 ${isExiting ? "animate-fade-out" : "animate-fade-in"}`}
       role="alert"
     >
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 text-red-500" />
-          <h3 className="font-semibold text-gray-900">操作失败</h3>
+          <AlertCircle className="w-5 h-5 text-gray-900 dark:text-white" />
+          <h3 className="font-semibold text-gray-900 dark:text-white">
+            操作失败
+          </h3>
         </div>
         <button
-          onClick={() => onRemove(prompt.id)}
-          className="text-gray-400 hover:text-gray-600 transition-colors"
+          onClick={handleClose}
+          className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
           aria-label="Close retry prompt"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
-      <p className="text-sm text-gray-700 mb-3">{prompt.message}</p>
+      <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">
+        {prompt.message}
+      </p>
       {prompt.showProgress && (
         <div className="mb-3">
-          <div className="flex justify-between text-xs text-gray-500 mb-1">
+          <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
             <span>重试次数</span>
             <span>
               {prompt.currentRetry} / {prompt.maxRetries}
             </span>
           </div>
-          <div className="w-full bg-gray-200 rounded-full h-2">
+          <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
             <div
               className={`h-2 rounded-full transition-all duration-300 ${
-                allRetriesExhausted ? "bg-red-500" : "bg-blue-500"
+                allRetriesExhausted
+                  ? "bg-gray-900 dark:bg-gray-100"
+                  : "bg-gray-600 dark:bg-gray-400"
               }`}
               style={{
                 width: `${(prompt.currentRetry / prompt.maxRetries) * 100}%`,
@@ -519,7 +566,7 @@ function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
           <button
             onClick={() => onRetry(prompt.id)}
             disabled={prompt.isRetrying}
-            className="flex items-center gap-1 px-3 py-1.5 text-sm bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1 px-3 py-1.5 text-sm bg-gray-900 dark:bg-white text-white dark:text-black rounded hover:bg-gray-700 dark:hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw
               className={`w-4 h-4 ${prompt.isRetrying ? "animate-spin" : ""}`}
@@ -527,7 +574,7 @@ function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
             {prompt.isRetrying ? "重试中..." : "重试"}
           </button>
         ) : allRetriesExhausted ? (
-          <div className="text-sm text-red-600 font-medium">
+          <div className="text-sm text-gray-900 dark:text-gray-100 font-medium">
             已达到最大重试次数，请稍后重试或联系技术支持
           </div>
         ) : null}
