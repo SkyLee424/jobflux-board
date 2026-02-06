@@ -1,5 +1,12 @@
 // API Client for jobflux-service integration
 import { getAPIConfig } from './config';
+import { translations } from '../translations';
+
+// Get translation function
+const getTranslation = (key: string): string => {
+    const lang = (localStorage.getItem('jobflux-lang') || 'zh') as 'en' | 'zh';
+    return (translations[lang] as any)[key] || key;
+};
 
 // API Response structure
 export interface ApiResponse<T = any> {
@@ -74,7 +81,7 @@ export class APIErrorHandler {
 
         // Success
         if (code === ApiCode.SUCCESS) {
-            return new UserFriendlyError(code, '操作成功', 'NONE', requestId);
+            return new UserFriendlyError(code, getTranslation('errorOperationSuccess'), 'NONE', requestId);
         }
 
         // Authentication errors (2xxxx): redirect to login
@@ -82,8 +89,8 @@ export class APIErrorHandler {
             return new UserFriendlyError(
                 code,
                 code === ApiCode.NO_PERMISSION
-                    ? '您没有权限执行此操作'
-                    : '登录已失效，请重新登录',
+                    ? getTranslation('errorNoPermission')
+                    : getTranslation('errorLoginExpired'),
                 'SHOW_MESSAGE',
                 requestId
             );
@@ -95,7 +102,7 @@ export class APIErrorHandler {
             case ApiCode.USER_ALREADY_EXISTS:
                 return new UserFriendlyError(
                     code,
-                    '该邮箱或手机号已被注册',
+                    getTranslation('errorUserAlreadyExists'),
                     'SHOW_MESSAGE',
                     requestId
                 );
@@ -103,7 +110,7 @@ export class APIErrorHandler {
             case ApiCode.USER_PASSWORD_INCORRECT:
                 return new UserFriendlyError(
                     code,
-                    '用户名或密码错误',
+                    getTranslation('errorUserNotExistOrPasswordIncorrect'),
                     'SHOW_MESSAGE',
                     requestId
                 );
@@ -113,7 +120,7 @@ export class APIErrorHandler {
             case ApiCode.LLM_API_KEY_INVALID:
                 return new UserFriendlyError(
                     code,
-                    'AI 配置异常，请检查 API Key 设置',
+                    getTranslation('errorLLMConfigInvalid'),
                     'NOTIFY',
                     requestId
                 );
@@ -122,14 +129,14 @@ export class APIErrorHandler {
             case ApiCode.RESUME_NOT_EXIST:
                 return new UserFriendlyError(
                     code,
-                    '简历文件不存在或已被删除',
+                    getTranslation('errorResumeNotExist'),
                     'SHOW_MESSAGE',
                     requestId
                 );
             case ApiCode.INTERVIEW_CANNOT_TERMINATE:
                 return new UserFriendlyError(
                     code,
-                    '当前面试状态无法强制结束',
+                    getTranslation('errorInterviewCannotTerminate'),
                     'SHOW_MESSAGE',
                     requestId
                 );
@@ -138,14 +145,14 @@ export class APIErrorHandler {
             case ApiCode.FILE_NOT_EXIST:
                 return new UserFriendlyError(
                     code,
-                    '文件不存在',
+                    getTranslation('errorFileNotExist'),
                     'SHOW_MESSAGE',
                     requestId
                 );
             case ApiCode.UNKNOWN_FILE_TYPE:
                 return new UserFriendlyError(
                     code,
-                    '不支持的文件格式',
+                    getTranslation('errorUnsupportedFileType'),
                     'SHOW_MESSAGE',
                     requestId
                 );
@@ -154,7 +161,7 @@ export class APIErrorHandler {
             case ApiCode.INTERNAL_ERROR:
                 return new UserFriendlyError(
                     code,
-                    '系统繁忙，请稍后再试',
+                    getTranslation('errorSystemBusy'),
                     'RETRY',
                     requestId
                 );
@@ -163,7 +170,7 @@ export class APIErrorHandler {
             default:
                 return new UserFriendlyError(
                     code,
-                    message || '请求执行失败',
+                    message || getTranslation('errorRequestFailed'),
                     'SHOW_MESSAGE',
                     requestId
                 );
@@ -290,7 +297,7 @@ export class APIClient {
             }
             throw new UserFriendlyError(
                 10001,
-                '请求执行失败',
+                getTranslation('errorRequestFailed'),
                 'SHOW_MESSAGE',
                 ''
             );
@@ -518,7 +525,7 @@ export class RetryManager {
         }
 
         // System errors (5xx) are retryable
-        if (error.message && error.message.includes('系统繁忙')) {
+        if (error.message && (error.message.includes('系统繁忙') || error.message.includes('System is busy'))) {
             return true;
         }
 

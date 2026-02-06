@@ -36,25 +36,25 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
 
     // Username validation
     if (!form.username.trim()) {
-      errors.username = "用户名不能为空";
+      errors.username = t.errorUsernameRequired || "用户名不能为空";
     } else if (form.username.length < 3) {
-      errors.username = "用户名至少需要3个字符";
+      errors.username = t.errorUsernameMinLength || "用户名至少需要3个字符";
     }
 
     // Email validation (only for registration)
     if (!isLogin) {
       if (!form.email.trim()) {
-        errors.email = "邮箱不能为空";
+        errors.email = t.errorEmailRequired || "邮箱不能为空";
       } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-        errors.email = "请输入有效的邮箱地址";
+        errors.email = t.errorEmailInvalid || "请输入有效的邮箱地址";
       }
     }
 
     // Password validation
     if (!form.password) {
-      errors.password = "密码不能为空";
+      errors.password = t.errorPasswordRequired || "密码不能为空";
     } else if (form.password.length < 6) {
-      errors.password = "密码至少需要6个字符";
+      errors.password = t.errorPasswordMinLength || "密码至少需要6个字符";
     }
 
     setFieldErrors(errors);
@@ -123,7 +123,9 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
     } catch (err) {
       // Handle error
       const errorMessage =
-        err instanceof Error ? err.message : "操作失败，请重试";
+        err instanceof Error
+          ? err.message
+          : t.errorOperationFailed || "操作失败，请重试";
       setError(errorMessage);
     } finally {
       setIsLoading(false);
@@ -210,8 +212,9 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
             </h2>
             <p className="text-gray-500 dark:text-gray-400 text-center mb-8 text-sm">
               {isLogin
-                ? "Welcome back to your elite training."
-                : "Join the top 1% of prepared candidates."}
+                ? t.loginSubtitle || "Welcome back to your elite training."
+                : t.registerSubtitle ||
+                  "Join the top 1% of prepared candidates."}
             </p>
 
             {/* Global error message */}
@@ -325,8 +328,8 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
                 className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLogin
-                  ? "Need an account? Sign up"
-                  : "Already have an account? Log in"}
+                  ? t.needAccount || "Need an account? Sign up"
+                  : t.alreadyHaveAccount || "Already have an account? Log in"}
               </button>
             </div>
           </div>

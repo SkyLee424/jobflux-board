@@ -1,5 +1,12 @@
 // Error handling infrastructure for API error integration
 import { UserFriendlyError } from './api';
+import { translations } from '../translations';
+
+// Get translation function
+const getTranslation = (key: string): string => {
+    const lang = (localStorage.getItem('language') || 'zh') as 'en' | 'zh';
+    return (translations[lang] as any)[key] || key;
+};
 
 // Error action types
 export enum ErrorAction {
@@ -275,7 +282,7 @@ export class ErrorManager {
 
         // Show message before redirect
         this.notificationSystem.showMessage(
-            error.message || '登录已过期，请重新登录',
+            error.message || getTranslation('errorLoginExpired'),
             'warning',
             { duration: 3000, closable: true }
         );
@@ -355,7 +362,7 @@ export class ErrorManager {
                     if (state && state.currentRetry >= state.maxRetries) {
                         // Max retries reached - show support message
                         this.notificationSystem.showMessage(
-                            '操作失败次数过多，请稍后重试或联系技术支持',
+                            getTranslation('errorMaxRetriesReached'),
                             'error',
                             {
                                 duration: 0,
@@ -385,14 +392,14 @@ export class ErrorManager {
     // Handle configuration errors - show notification
     private async handleNotify(error: UserFriendlyError): Promise<void> {
         this.notificationSystem.showNotification(
-            '配置错误',
+            getTranslation('configurationError'),
             error.message,
             {
                 duration: 0, // Don't auto-hide
                 closable: true,
                 actions: [
                     {
-                        label: '前往配置',
+                        label: getTranslation('configurationManagement'),
                         onClick: () => {
                             this.router.push('/configuration');
                         },
@@ -407,7 +414,7 @@ export class ErrorManager {
         console.error('Error boundary caught:', error, errorInfo);
 
         this.notificationSystem.showMessage(
-            '应用遇到错误，请刷新页面重试',
+            getTranslation('pageNotFoundMessage'),
             'error',
             {
                 duration: 0,

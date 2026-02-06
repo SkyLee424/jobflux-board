@@ -49,7 +49,7 @@ describe('BaseService', () => {
         it('should handle UserFriendlyError and re-throw', async () => {
             const userFriendlyError: UserFriendlyError = {
                 code: ApiCode.TOKEN_EXPIRED,
-                message: '登录已失效',
+                message: 'Session expired',
                 action: 'REDIRECT_LOGIN',
             };
 
@@ -147,7 +147,7 @@ describe('BaseService', () => {
         it('should handle system errors', async () => {
             const systemError: UserFriendlyError = {
                 code: ApiCode.INTERNAL_ERROR,
-                message: '系统繁忙',
+                message: 'System busy',
                 action: 'RETRY',
             };
 
@@ -163,7 +163,7 @@ describe('BaseService', () => {
         it('should handle configuration errors', async () => {
             const configError: UserFriendlyError = {
                 code: ApiCode.LLM_CONFIG_INVALID,
-                message: 'AI 配置异常',
+                message: 'AI configuration error',
                 action: 'NOTIFY',
             };
 

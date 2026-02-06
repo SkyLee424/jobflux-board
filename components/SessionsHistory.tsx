@@ -426,7 +426,9 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
                     </div>
                     <div>
                       <h3 className="font-bold text-lg dark:text-white">
-                        {getInterviewType(h.interview_type)} Interview
+                        {h.interview_type === 1
+                          ? t.interviewTypeTechnical
+                          : t.interviewTypeHR}
                       </h3>
                       <div className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
                         <Clock className="w-3 h-3" />
@@ -450,7 +452,7 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
 
                   {h.is_stress_test && (
                     <span className="px-3 py-1 bg-red-500/10 rounded-lg text-[9px] font-black uppercase tracking-widest text-red-500 border border-red-500/10">
-                      Stress Mode
+                      {t.interviewStressMode}
                     </span>
                   )}
                   <span
@@ -463,16 +465,17 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
                     }`}
                   >
                     {h.status === 1
-                      ? "In Progress"
+                      ? t.interviewStatusInProgress
                       : h.status === 2
-                        ? "Completed"
-                        : "Terminated"}
+                        ? t.interviewStatusCompleted
+                        : t.interviewStatusTerminated}
                   </span>
                 </div>
 
                 <div className="flex-1 mb-6 overflow-hidden">
                   <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-3 leading-relaxed font-medium">
                     {h.overall_feedback ||
+                      t.noFeedbackYet ||
                       "Interview in progress or no feedback available yet."}
                   </p>
                 </div>
@@ -541,7 +544,7 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
           {/* Jump to Page */}
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
-              {t.jumpTo || "跳转"}
+              {t.sessionHistoryJumpTo}
             </span>
             <input
               type="number"
@@ -557,7 +560,7 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
               onClick={handleJumpToPage}
               className="h-10 px-4 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition-all active:scale-95"
             >
-              {t.go || "GO"}
+              {t.sessionHistoryGo}
             </button>
           </div>
         </div>

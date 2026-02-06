@@ -544,23 +544,15 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
               {/* Content */}
               <div className="text-center space-y-4">
                 <h3 className="text-2xl font-black text-white tracking-tight">
-                  {lang === "zh"
-                    ? "面试会话已结束"
-                    : "Interview Session Finished"}
+                  {t.interviewSessionFinished}
                 </h3>
                 <p className="text-white/50 text-sm font-medium">
-                  {sessionFinishedModal.countdown > 0 ? (
-                    <>
-                      {sessionFinishedModal.countdown}s{" "}
-                      {lang === "zh"
-                        ? "后自动跳转到面试结果页"
-                        : "until redirecting to results"}
-                    </>
-                  ) : lang === "zh" ? (
-                    "正在跳转..."
-                  ) : (
-                    "Redirecting..."
-                  )}
+                  {sessionFinishedModal.countdown > 0
+                    ? t.interviewRedirectCountdown.replace(
+                        "{seconds}",
+                        sessionFinishedModal.countdown.toString(),
+                      )
+                    : t.interviewRedirecting}
                 </p>
               </div>
 
@@ -570,7 +562,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                   onClick={handleSessionFinished}
                   className="w-full px-8 py-4 bg-white hover:bg-white/90 text-black font-black text-xs uppercase tracking-[0.2em] rounded-xl transition-all shadow-lg active:scale-95"
                 >
-                  {lang === "zh" ? "立即跳转" : "Go Now"}
+                  {t.interviewGoNow}
                 </button>
               </div>
             </div>
@@ -600,7 +592,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
             </span>
             {config.isStressMode && (
               <span className="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-400 rounded-full text-[10px] font-black uppercase tracking-widest">
-                STRESS MODE
+                {t.interviewStressMode}
               </span>
             )}
           </div>
@@ -610,11 +602,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
               className={`w-2 h-2 rounded-full ${state !== "IDLE" ? "bg-blue-500 animate-pulse" : "bg-gray-500"}`}
             ></div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">
-              {isLoadingHistory
-                ? lang === "zh"
-                  ? "加载历史记录..."
-                  : "Loading History..."
-                : state}
+              {isLoadingHistory ? t.interviewLoadingHistory : state}
             </span>
           </div>
         </div>
@@ -794,9 +782,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                   <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 mb-4 animate-in fade-in slide-in-from-top-4">
                     <div className="flex items-center gap-2 text-blue-400 text-xs font-bold uppercase tracking-widest">
                       <History className="w-4 h-4" />
-                      {lang === "zh"
-                        ? "已恢复之前的面试会话"
-                        : "Resumed Previous Interview Session"}
+                      {t.interviewResumedSession}
                     </div>
                   </div>
                 )}
@@ -845,19 +831,13 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                                 ))}
                               </div>
                               <div className="flex justify-between items-center text-[10px] font-bold opacity-60">
-                                <span>Audio</span>
+                                <span>{t.evaluationAudio}</span>
                                 <span>
                                   {isLoading
-                                    ? lang === "zh"
-                                      ? "加载中..."
-                                      : "Loading..."
+                                    ? t.evaluationLoadingAudio
                                     : isPlaying
-                                      ? lang === "zh"
-                                        ? "播放中"
-                                        : "Playing"
-                                      : lang === "zh"
-                                        ? "点击播放"
-                                        : "Click to play"}
+                                      ? t.evaluationPlaying
+                                      : t.evaluationClickToPlay}
                                 </span>
                               </div>
                             </div>

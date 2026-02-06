@@ -567,7 +567,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                       formatter={(value: any, name: any, props: any) => {
                         const grade = props.payload?.grade || "D";
                         const score = props.payload?.originalScore || 0;
-                        return [`${grade}`, "能力等级"];
+                        return [`${grade}`, t.abilityLevel || "能力等级"];
                       }}
                       labelFormatter={(label) => `${label}`}
                     />
@@ -649,8 +649,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                         </div>
                         <div>
                           <div className="font-bold text-sm dark:text-white flex items-center gap-2">
-                            {h.interview_type === 1 ? "Technical" : "HR"}{" "}
-                            Interview
+                            {h.interview_type === 1
+                              ? t.interviewTypeTechnical
+                              : t.interviewTypeHR}
                             <span
                               className={`px-2 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest ${
                                 h.status === 1
@@ -661,10 +662,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                               }`}
                             >
                               {h.status === 1
-                                ? "In Progress"
+                                ? t.interviewStatusInProgress
                                 : h.status === 2
-                                  ? "Completed"
-                                  : "Terminated"}
+                                  ? t.interviewStatusCompleted
+                                  : t.interviewStatusTerminated}
                             </span>
                           </div>
                           <div className="flex items-center gap-2 text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1.5">

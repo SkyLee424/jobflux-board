@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Settings,
 } from "lucide-react";
+import { useTranslation } from "../App";
 
 // Message types
 type MessageType = "error" | "warning" | "info";
@@ -505,6 +506,7 @@ interface RetryPromptItemProps {
 }
 
 function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
+  const { t } = useTranslation();
   const [isExiting, setIsExiting] = useState(false);
   const canRetry =
     prompt.currentRetry < prompt.maxRetries && !prompt.retryFailed;
@@ -525,7 +527,7 @@ function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
         <div className="flex items-center gap-2">
           <AlertCircle className="w-5 h-5 text-gray-900 dark:text-white" />
           <h3 className="font-semibold text-gray-900 dark:text-white">
-            操作失败
+            {t("notificationOperationFailed")}
           </h3>
         </div>
         <button
@@ -542,7 +544,7 @@ function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
       {prompt.showProgress && (
         <div className="mb-3">
           <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
-            <span>重试次数</span>
+            <span>{t("notificationRetryCount")}</span>
             <span>
               {prompt.currentRetry} / {prompt.maxRetries}
             </span>
@@ -571,11 +573,13 @@ function RetryPromptItem({ prompt, onRetry, onRemove }: RetryPromptItemProps) {
             <RefreshCw
               className={`w-4 h-4 ${prompt.isRetrying ? "animate-spin" : ""}`}
             />
-            {prompt.isRetrying ? "重试中..." : "重试"}
+            {prompt.isRetrying
+              ? t("notificationRetrying")
+              : t("notificationRetryButton")}
           </button>
         ) : allRetriesExhausted ? (
           <div className="text-sm text-gray-900 dark:text-gray-100 font-medium">
-            已达到最大重试次数，请稍后重试或联系技术支持
+            {t("notificationMaxRetriesReached")}
           </div>
         ) : null}
       </div>

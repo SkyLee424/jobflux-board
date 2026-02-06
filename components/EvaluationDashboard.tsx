@@ -395,7 +395,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
               ))
             ) : (
               <li className="text-gray-400 italic">
-                No strengths recorded yet.
+                {t.evaluationNoStrengths}
               </li>
             )}
           </ul>
@@ -423,7 +423,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
               ))
             ) : (
               <li className="text-gray-400 italic">
-                No weaknesses recorded yet.
+                {t.evaluationNoWeaknesses}
               </li>
             )}
           </ul>
@@ -455,7 +455,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
             ))
           ) : (
             <div className="col-span-full text-center text-gray-400 italic py-8">
-              No improvement suggestions available yet.
+              {t.evaluationNoSuggestions}
             </div>
           )}
         </div>
@@ -550,19 +550,13 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
                                 ))}
                               </div>
                               <div className="flex justify-between items-center text-[10px] font-bold opacity-60">
-                                <span>Audio</span>
+                                <span>{t.evaluationAudio}</span>
                                 <span>
                                   {isLoadingAudio
-                                    ? lang === "zh"
-                                      ? "加载中..."
-                                      : "Loading..."
+                                    ? t.evaluationLoadingAudio
                                     : isPlaying
-                                      ? lang === "zh"
-                                        ? "播放中"
-                                        : "Playing"
-                                      : lang === "zh"
-                                        ? "点击播放"
-                                        : "Click to play"}
+                                      ? t.evaluationPlaying
+                                      : t.evaluationClickToPlay}
                                 </span>
                               </div>
                             </div>

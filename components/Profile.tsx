@@ -553,7 +553,7 @@ const Profile: React.FC<ProfileProps> = ({
             {parseStatus === "success" && parsedContent && (
               <div className="mt-6 pt-6 border-t border-gray-100 dark:border-white/10 space-y-4">
                 <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-gray-400">
-                  <span>已解析内容</span>
+                  <span>{t.parsedContent || "已解析内容"}</span>
                   <CheckCircle2 className="w-3 h-3 text-green-500" />
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -568,7 +568,9 @@ const Profile: React.FC<ProfileProps> = ({
                     <Briefcase
                       className={`w-3 h-3 ${parsedContent.work_experience && parsedContent.work_experience.length > 0 ? "text-blue-500" : "text-gray-400"}`}
                     />
-                    <span className="text-[8px] font-bold">工作经验</span>
+                    <span className="text-[8px] font-bold">
+                      {t.workExperience || "工作经验"}
+                    </span>
                     {parsedContent.work_experience &&
                       parsedContent.work_experience.length > 0 && (
                         <span className="text-[8px] text-blue-500">
@@ -587,7 +589,9 @@ const Profile: React.FC<ProfileProps> = ({
                     <Code2
                       className={`w-3 h-3 ${parsedContent.projects && parsedContent.projects.length > 0 ? "text-purple-500" : "text-gray-400"}`}
                     />
-                    <span className="text-[8px] font-bold">项目经验</span>
+                    <span className="text-[8px] font-bold">
+                      {t.projectExperience || "项目经验"}
+                    </span>
                     {parsedContent.projects &&
                       parsedContent.projects.length > 0 && (
                         <span className="text-[8px] text-purple-500">
@@ -606,7 +610,9 @@ const Profile: React.FC<ProfileProps> = ({
                     <GraduationCap
                       className={`w-3 h-3 ${parsedContent.educations && parsedContent.educations.length > 0 ? "text-orange-500" : "text-gray-400"}`}
                     />
-                    <span className="text-[8px] font-bold">教育背景</span>
+                    <span className="text-[8px] font-bold">
+                      {t.education || "教育背景"}
+                    </span>
                     {parsedContent.educations &&
                       parsedContent.educations.length > 0 && (
                         <span className="text-[8px] text-orange-500">
@@ -763,7 +769,7 @@ const Profile: React.FC<ProfileProps> = ({
                   <div className="bg-white dark:bg-black/40 p-8 rounded-[2rem] border border-gray-200 dark:border-white/10">
                     <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-6 flex items-center gap-2">
                       <Terminal className="w-3 h-3" />
-                      解析后的简历内容
+                      {t.parsedResumeContent || "解析后的简历内容"}
                     </h4>
                     <div className="max-h-[800px] overflow-y-auto pr-4 custom-scrollbar space-y-6">
                       {parsedContent.skills &&
@@ -793,7 +799,7 @@ const Profile: React.FC<ProfileProps> = ({
                           <div className="space-y-3">
                             <h5 className="text-sm font-bold text-purple-600 dark:text-purple-400 flex items-center gap-2">
                               <div className="w-1 h-4 bg-purple-500 rounded-full"></div>
-                              项目经验
+                              {t.projectExperience || "项目经验"}
                             </h5>
                             <div className="pl-4 space-y-4">
                               {(parsedContent.projects || []).map(
@@ -815,7 +821,7 @@ const Profile: React.FC<ProfileProps> = ({
                           <div className="space-y-3">
                             <h5 className="text-sm font-bold text-orange-600 dark:text-orange-400 flex items-center gap-2">
                               <div className="w-1 h-4 bg-orange-500 rounded-full"></div>
-                              教育背景
+                              {t.education || "教育背景"}
                             </h5>
                             <div className="pl-4 space-y-2">
                               {(parsedContent.educations || []).map(
@@ -837,7 +843,7 @@ const Profile: React.FC<ProfileProps> = ({
                           <div className="space-y-3">
                             <h5 className="text-sm font-bold text-green-600 dark:text-green-400 flex items-center gap-2">
                               <div className="w-1 h-4 bg-green-500 rounded-full"></div>
-                              工作经验
+                              {t.workExperience || "工作经验"}
                             </h5>
                             <div className="pl-4 space-y-4">
                               {(parsedContent.work_experience || []).map(
