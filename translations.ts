@@ -176,7 +176,6 @@ export const translations = {
     testAllConnections: "Test All Connections",
     testConnectionDescription: "Test the connection status of all configured models",
     saveConfiguration: "Save Configuration",
-    saveChanges: "Save Changes",
     unsavedChanges: "Unsaved Changes",
     saveAllChangesBeforeTest: "Please save all configuration changes before testing connections",
     connectionSuccess: "Connection successful",
@@ -186,6 +185,11 @@ export const translations = {
     loadingConfiguration: "Loading configuration...",
     testingConnection: "Testing connection...",
     savingConfiguration: "Saving configuration...",
+    pageNotFound: "Page Not Found",
+    pageNotFoundMessage: "The page you're looking for doesn't exist or has been moved.",
+    backToDashboard: "Back to Dashboard",
+    loading: "Loading...",
+    loadingPage: "Loading page...",
   },
   zh: {
     title: "JobFlux",
@@ -363,7 +367,6 @@ export const translations = {
     testAllConnections: "测试所有连接",
     testConnectionDescription: "测试所有已配置模型的连接状态",
     saveConfiguration: "保存配置",
-    saveChanges: "保存更改",
     unsavedChanges: "未保存",
     saveAllChangesBeforeTest: "请先保存所有配置更改后再测试连接",
     connectionSuccess: "连接成功",
@@ -373,5 +376,10 @@ export const translations = {
     loadingConfiguration: "加载配置中...",
     testingConnection: "测试连接中...",
     savingConfiguration: "保存配置中...",
+    pageNotFound: "页面未找到",
+    pageNotFoundMessage: "您访问的页面不存在或已被移动。",
+    backToDashboard: "返回仪表板",
+    loading: "加载中...",
+    loadingPage: "正在加载页面...",
   }
 };

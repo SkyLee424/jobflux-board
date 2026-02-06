@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ChevronLeft,
   History,
@@ -94,16 +95,11 @@ const CustomDropdown: React.FC<DropdownProps> = ({
   );
 };
 
-interface SessionsHistoryProps {
-  onBack: () => void;
-  onViewResult: (interviewId: string, status?: number) => void;
-}
+interface SessionsHistoryProps {}
 
-const SessionsHistory: React.FC<SessionsHistoryProps> = ({
-  onBack,
-  onViewResult,
-}) => {
+const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">(() => {
     const saved = localStorage.getItem("jobflux-sessions-sort");
     return (saved as "desc" | "asc") || "desc";
@@ -317,7 +313,7 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
     <div className="w-full max-w-7xl mx-auto py-10 px-6 md:px-10 space-y-8 animate-in fade-in duration-500">
       <div className="space-y-6">
         <button
-          onClick={onBack}
+          onClick={() => navigate("/dashboard")}
           className="flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-black dark:hover:text-white transition-colors group"
         >
           <ChevronLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
@@ -413,7 +409,7 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
                 }`}
                 style={{ animationDelay: `${(index % 10) * 50}ms` }}
                 onClick={() =>
-                  !isTerminated && onViewResult(h.interview_id, h.status)
+                  !isTerminated && navigate(`/evaluation/${h.interview_id}`)
                 }
               >
                 <div className="flex items-center justify-between mb-6">

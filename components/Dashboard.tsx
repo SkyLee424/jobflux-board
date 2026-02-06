@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Radar,
   RadarChart,
@@ -115,18 +116,11 @@ const CustomDropdown: React.FC<DropdownProps> = ({
 
 interface DashboardProps {
   user: User;
-  onStartNew: () => void;
-  onViewResult: (interviewId: string, status?: number) => void;
-  onViewAllSessions: () => void;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({
-  user,
-  onStartNew,
-  onViewResult,
-  onViewAllSessions,
-}) => {
+const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [activeMetric, setActiveMetric] = useState<string>(RADAR_KEYS[0].key);
   const [trendMetric, setTrendMetric] =
     useState<keyof EvaluationMetrics>("technicalDepth");
@@ -365,7 +359,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           </p>
         </div>
         <button
-          onClick={onStartNew}
+          onClick={() => navigate("/setup")}
           className="bg-black dark:bg-white text-white dark:text-black px-8 py-4 rounded-2xl font-bold flex items-center gap-3 hover:scale-105 active:scale-95 transition-all shadow-xl hover:shadow-blue-500/10"
         >
           <Play className="w-4 h-4 fill-current" />
@@ -607,7 +601,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               </h3>
               {history?.length > 0 && (
                 <button
-                  onClick={onViewAllSessions}
+                  onClick={() => navigate("/sessions")}
                   className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 hover:opacity-70 transition-opacity bg-blue-50 dark:bg-blue-500/10 px-4 py-2 rounded-xl"
                 >
                   <LayoutGrid className="w-3 h-3" />
@@ -632,7 +626,8 @@ const Dashboard: React.FC<DashboardProps> = ({
                           : "hover:border-blue-500/50 hover:bg-white dark:hover:bg-white/5 cursor-pointer group active:scale-[0.98]"
                       }`}
                       onClick={() =>
-                        !isTerminated && onViewResult(h.interview_id, h.status)
+                        !isTerminated &&
+                        navigate(`/evaluation/${h.interview_id}`)
                       }
                     >
                       <div className="flex items-center gap-5">

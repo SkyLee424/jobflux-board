@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   Mic,
   LogOut,
@@ -23,6 +24,7 @@ import {
   InterviewCreateRequest,
 } from "../services/interview";
 import { fileService } from "../services/file";
+import { ROUTES } from "../src/constants/routes";
 
 interface InterviewRoomProps {
   config: InterviewConfig;
@@ -50,16 +52,23 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
   resumeInterviewId,
 }) => {
   const { t, lang } = useTranslation();
+  const { id: urlInterviewId } = useParams<{ id?: string }>();
+  const navigate = useNavigate();
+
+  // 优先使用 URL 参数中的 ID，其次使用 props 传入的 ID
+  const effectiveInterviewId = urlInterviewId || resumeInterviewId;
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [state, setState] = useState<RoomState>("IDLE");
   const [interviewerText, setInterviewerText] = useState("");
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
   const [interviewId, setInterviewId] = useState<string | null>(
-    resumeInterviewId || null,
+    effectiveInterviewId || null,
   );
   const [sessionFinishedModal, setSessionFinishedModal] =
     useState<SessionFinishedModal>({ show: false, countdown: 5 });
-  const [isLoadingHistory, setIsLoadingHistory] = useState(!!resumeInterviewId);
+  const [isLoadingHistory, setIsLoadingHistory] =
+    useState(!!effectiveInterviewId);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -260,12 +269,13 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     const initInterview = async () => {
       try {
         // If resuming an existing interview, load chat history
-        if (resumeInterviewId) {
+        if (effectiveInterviewId) {
           setIsLoadingHistory(true);
           try {
-            // Load chat history
+            // 验证 interview ID 是否有效
+            // 尝试加载聊天历史记录，如果失败说明 ID 无效
             const chatHistory = await interviewService.getChatHistory(
-              resumeInterviewId,
+              effectiveInterviewId,
               { page: 1, size: 100 },
             );
 
@@ -280,7 +290,13 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
             setMessages(convertedMessages);
           } catch (error) {
-            console.error("Failed to load chat history:", error);
+            console.error(
+              "Failed to load chat history or invalid interview ID:",
+              error,
+            );
+            // 如果加载失败，说明 ID 无效，重定向到仪表板
+            navigate(ROUTES.DASHBOARD, { replace: true });
+            return;
           } finally {
             setIsLoadingHistory(false);
           }
@@ -304,6 +320,8 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
       } catch (error) {
         console.error("Failed to initialize interview:", error);
         setState("IDLE");
+        // 如果创建面试失败，重定向到仪表板
+        navigate(ROUTES.DASHBOARD, { replace: true });
       }
     };
 
@@ -319,7 +337,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
           .forEach((track) => track.stop());
       }
     };
-  }, [config, resumeInterviewId]);
+  }, [config, effectiveInterviewId, navigate]);
 
   useEffect(() => {
     if (interviewId && !isExitingRef.current && !isLoadingHistory) {
@@ -352,7 +370,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
   // 修改此处：点击确认后调用 terminate API
   const handleEarlyExit = async () => {
     if (!interviewId) {
-      onExit();
+      navigate(ROUTES.DASHBOARD);
       return;
     }
 
@@ -372,7 +390,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     } catch (error) {
       console.error("Failed to terminate interview:", error);
     } finally {
-      onExit();
+      navigate(ROUTES.DASHBOARD);
     }
   };
 
@@ -388,14 +406,14 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     try {
       setState("GENERATING_RESULTS");
       const result = await interviewService.getInterviewResults(interviewId);
-      // Pass the interviewId instead of the result object
-      onFinish(interviewId as any);
+      // 使用 navigate 跳转到评估页面
+      navigate(ROUTES.EVALUATION(interviewId));
     } catch (error) {
       console.error("Failed to get interview results:", error);
       isGeneratingResultsRef.current = false;
-      onExit();
+      navigate(ROUTES.DASHBOARD);
     }
-  }, [interviewId, onFinish, onExit]);
+  }, [interviewId, navigate]);
 
   // 检测是否为纯数字（file_id）
   const isFileId = (content: string): boolean => {

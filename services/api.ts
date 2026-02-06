@@ -84,7 +84,7 @@ export class APIErrorHandler {
                 code === ApiCode.NO_PERMISSION
                     ? '您没有权限执行此操作'
                     : '登录已失效，请重新登录',
-                'REDIRECT_LOGIN',
+                'SHOW_MESSAGE',
                 requestId
             );
         }

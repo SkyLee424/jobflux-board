@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { User, LogIn, Mail, Lock, ChevronLeft, Loader2 } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "../App";
 import { User as UserType } from "../types";
 import { authService } from "../services/auth";
@@ -11,6 +12,8 @@ interface AuthProps {
 
 const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(true);
   const [form, setForm] = useState({ username: "", password: "", email: "" });
   const [isLoading, setIsLoading] = useState(false);
@@ -71,23 +74,21 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
         // Get user profile after successful login
         const userProfile = await authService.getProfile();
 
-        // Check for saved redirect path
-        const redirectPath = localStorage.getItem("jobflux-redirect-path");
+        // Get redirect path from location state (set by ProtectedRoute)
+        const from = (location.state as any)?.from || "/dashboard";
 
-        // Call onLogin with user data and redirect path
+        // Call onLogin with user data
         onLogin(
           {
             username: userProfile.username,
             email: userProfile.email,
             is_admin: userProfile.is_admin,
           },
-          redirectPath,
+          from,
         );
 
-        // Clear redirect path after successful login
-        if (redirectPath) {
-          localStorage.removeItem("jobflux-redirect-path");
-        }
+        // Navigate to the original destination or dashboard
+        navigate(from, { replace: true });
       } else {
         // Register
         const authResponse = await authService.register({
@@ -105,6 +106,9 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
           email: userProfile.email,
           is_admin: userProfile.is_admin,
         });
+
+        // Navigate to dashboard after registration
+        navigate("/dashboard", { replace: true });
       }
     } catch (err) {
       // Handle error
@@ -122,7 +126,7 @@ const Auth: React.FC<AuthProps> = ({ onLogin, onBack }) => {
         <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2.5rem] p-10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] relative overflow-hidden transition-all">
           {/* Top-left Back Button */}
           <button
-            onClick={onBack}
+            onClick={() => navigate("/")}
             className="absolute top-6 left-6 p-2 rounded-xl text-gray-400 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-all group"
           >
             <ChevronLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />

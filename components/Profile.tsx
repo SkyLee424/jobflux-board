@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ChevronLeft,
   User,
@@ -47,6 +48,7 @@ const Profile: React.FC<ProfileProps> = ({
   onBack,
 }) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [userInfo, setUserInfo] = useState({
@@ -399,7 +401,7 @@ const Profile: React.FC<ProfileProps> = ({
     <div className="w-full max-w-7xl mx-auto py-10 px-6 md:px-10 space-y-8 animate-in fade-in duration-500">
       <div className="space-y-6">
         <button
-          onClick={onBack}
+          onClick={() => navigate("/dashboard")}
           className="flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-black dark:hover:text-white transition-colors group"
         >
           <ChevronLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
