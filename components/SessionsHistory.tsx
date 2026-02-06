@@ -110,7 +110,6 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
   });
   const [history, setHistory] = useState<InterviewHistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 10;
@@ -128,28 +127,50 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
 
   const initialized = useRef(false);
 
+  // Load interview history with filters
+  const loadHistory = async (page: number = 1) => {
+    try {
+      setIsLoading(true);
+
+      // Build filter params
+      const params: any = {
+        page,
+        size: pageSize,
+      };
+
+      // Add filters if not "All"
+      if (filterType !== "All") {
+        params.interview_type = filterType === "Technical" ? 1 : 2;
+      }
+      if (filterPreference !== "All") {
+        params.interview_preference =
+          filterPreference === "Base"
+            ? 1
+            : filterPreference === "Project-based"
+              ? 2
+              : 3;
+      }
+      if (filterStress !== "All") {
+        params.is_stress_test = filterStress === "Stress";
+      }
+
+      const response = await interviewService.getInterviewHistory(params);
+      setHistory(response.list);
+      setTotalCount(response.total);
+      setCurrentPage(page);
+    } catch (error) {
+      console.error("Failed to load interview history:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Load interview history on mount
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
 
-    const loadHistory = async () => {
-      try {
-        setIsLoading(true);
-        const response = await interviewService.getInterviewHistory({
-          page: 1,
-          size: pageSize,
-        });
-        setHistory(response.list);
-        setTotalCount(response.total);
-        setCurrentPage(1);
-      } catch (error) {
-        console.error("Failed to load interview history:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    loadHistory();
+    loadHistory(1);
 
     // Restore scroll position
     const savedScrollPosition = localStorage.getItem("jobflux-sessions-scroll");
@@ -188,6 +209,12 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
     localStorage.setItem("jobflux-sessions-filter-stress", filterStress);
   }, [filterStress]);
 
+  // Reload data when filters change
+  useEffect(() => {
+    if (!initialized.current) return;
+    loadHistory(1);
+  }, [filterType, filterPreference, filterStress]);
+
   // Map interview_type number to InterviewType enum
   const getInterviewType = (type: number): string => {
     return type === 1 ? "Technical" : "HR";
@@ -207,56 +234,67 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
     }
   };
 
-  const filteredAndSortedHistory = useMemo(() => {
-    let result = [...history];
-
-    // Apply Filters
-    if (filterType !== "All") {
-      const typeNum = filterType === "Technical" ? 1 : 2;
-      result = result.filter((h) => h.interview_type === typeNum);
-    }
-    if (filterPreference !== "All") {
-      const referenceNum =
-        filterPreference === "Base"
-          ? 1
-          : filterPreference === "Project-based"
-            ? 2
-            : 3;
-      result = result.filter((h) => h.interview_preference === referenceNum);
-    }
-    if (filterStress !== "All") {
-      const isStress = filterStress === "Stress";
-      result = result.filter((h) => h.is_stress_test === isStress);
-    }
-
-    // Apply Sorting
+  // Display history directly from backend (already filtered)
+  const displayedHistory = useMemo(() => {
+    // Apply client-side sorting only
+    const result = [...history];
     result.sort((a, b) => {
       const dateA = new Date(a.created_at).getTime();
       const dateB = new Date(b.created_at).getTime();
       return sortOrder === "desc" ? dateB - dateA : dateA - dateB;
     });
-
     return result;
-  }, [history, sortOrder, filterType, filterPreference, filterStress]);
+  }, [history, sortOrder]);
+  const totalPages = Math.ceil(totalCount / pageSize);
+  const [jumpToPage, setJumpToPage] = useState("");
 
-  const displayedHistory = filteredAndSortedHistory;
-  const hasMore = history.length < totalCount;
+  const handlePageChange = async (page: number) => {
+    if (page < 1 || page > totalPages || page === currentPage) return;
+    await loadHistory(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
-  const handleLoadMore = async () => {
-    try {
-      setIsLoadingMore(true);
-      const nextPage = currentPage + 1;
-      const response = await interviewService.getInterviewHistory({
-        page: nextPage,
-        size: pageSize,
-      });
-      setHistory((prev) => [...prev, ...response.list]);
-      setCurrentPage(nextPage);
-    } catch (error) {
-      console.error("Failed to load more interviews:", error);
-    } finally {
-      setIsLoadingMore(false);
+  const handleJumpToPage = () => {
+    const page = parseInt(jumpToPage, 10);
+    if (!isNaN(page) && page >= 1 && page <= totalPages) {
+      handlePageChange(page);
+      setJumpToPage("");
     }
+  };
+
+  const getPageNumbers = () => {
+    const pages: (number | string)[] = [];
+    const showPages = 5;
+
+    if (totalPages <= showPages + 2) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      pages.push(1);
+
+      if (currentPage <= 3) {
+        for (let i = 2; i <= showPages; i++) {
+          pages.push(i);
+        }
+        pages.push("...");
+        pages.push(totalPages);
+      } else if (currentPage >= totalPages - 2) {
+        pages.push("...");
+        for (let i = totalPages - showPages + 1; i <= totalPages; i++) {
+          pages.push(i);
+        }
+      } else {
+        pages.push("...");
+        for (let i = currentPage - 1; i <= currentPage + 1; i++) {
+          pages.push(i);
+        }
+        pages.push("...");
+        pages.push(totalPages);
+      }
+    }
+
+    return pages;
   };
 
   const typeOptions = [
@@ -466,22 +504,68 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = ({
         )}
       </div>
 
-      {hasMore && !isLoading && (
-        <div className="flex justify-center pt-8">
-          <button
-            onClick={handleLoadMore}
-            disabled={isLoadingMore}
-            className="px-10 py-5 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all shadow-xl shadow-gray-200/50 dark:shadow-none active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-3"
-          >
-            {isLoadingMore ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Loading...
-              </>
-            ) : (
-              t.loadMore
-            )}
-          </button>
+      {!isLoading && totalPages > 1 && (
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-6 pt-8">
+          {/* Page Numbers */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="w-10 h-10 flex items-center justify-center bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-bold hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-white/5 disabled:hover:text-black dark:disabled:hover:text-white"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            {getPageNumbers().map((page, index) => (
+              <React.Fragment key={index}>
+                {page === "..." ? (
+                  <span className="px-3 text-gray-400 font-bold">...</span>
+                ) : (
+                  <button
+                    onClick={() => handlePageChange(page as number)}
+                    className={`w-10 h-10 flex items-center justify-center rounded-xl text-xs font-bold transition-all ${
+                      currentPage === page
+                        ? "bg-blue-600 text-white shadow-lg"
+                        : "bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                )}
+              </React.Fragment>
+            ))}
+
+            <button
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className="w-10 h-10 flex items-center justify-center bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-bold hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-white dark:disabled:hover:bg-white/5 disabled:hover:text-black dark:disabled:hover:text-white"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Jump to Page */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+              {t.jumpTo || "跳转"}
+            </span>
+            <input
+              type="number"
+              min="1"
+              max={totalPages}
+              value={jumpToPage}
+              onChange={(e) => setJumpToPage(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleJumpToPage()}
+              placeholder={currentPage.toString()}
+              className="w-16 h-10 px-3 bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-bold text-center focus:outline-none focus:border-blue-500 dark:text-white"
+            />
+            <button
+              onClick={handleJumpToPage}
+              className="h-10 px-4 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition-all active:scale-95"
+            >
+              {t.go || "GO"}
+            </button>
+          </div>
         </div>
       )}
     </div>

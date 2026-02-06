@@ -52,6 +52,9 @@ export interface InterviewHistoryResponse {
 export interface PaginationParams {
     page: number;
     size: number;
+    interview_type?: number; // 1: Tech, 2: HR
+    interview_preference?: number; // 1: 基础, 2: 实战, 3: 综合
+    is_stress_test?: boolean;
 }
 
 export interface ChatHistoryMessage {
@@ -110,15 +113,31 @@ export class InterviewService extends BaseService {
     }
 
     /**
-     * Get interview history with pagination
-     * @param pagination - Pagination parameters (page, size)
+     * Get interview history with pagination and filters
+     * @param pagination - Pagination and filter parameters
      * @returns Interview history response with total count and list
      */
     async getInterviewHistory(pagination: PaginationParams): Promise<InterviewHistoryResponse> {
-        const { page, size } = pagination;
+        const { page, size, interview_type, interview_preference, is_stress_test } = pagination;
+
+        const params = new URLSearchParams({
+            page: page.toString(),
+            size: size.toString(),
+        });
+
+        if (interview_type !== undefined) {
+            params.append('interview_type', interview_type.toString());
+        }
+        if (interview_preference !== undefined) {
+            params.append('interview_preference', interview_preference.toString());
+        }
+        if (is_stress_test !== undefined) {
+            params.append('is_stress_test', is_stress_test.toString());
+        }
+
         return await this.handleAPICall(
             () => basicServiceAPIClient.get<InterviewHistoryResponse>(
-                `/interviews/history?page=${page}&size=${size}`
+                `/interviews/history?${params.toString()}`
             ),
             'interview-history'
         );
