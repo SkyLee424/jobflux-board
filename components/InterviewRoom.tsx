@@ -12,6 +12,8 @@ import {
   Sparkles,
   XCircle,
   CheckCircle2,
+  Play,
+  Pause,
 } from "lucide-react";
 import { InterviewConfig, ChatMessage, InterviewResult } from "../types";
 import { useTranslation } from "../App";
@@ -69,6 +71,15 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
   const synthRef = useRef<SpeechSynthesis>(window.speechSynthesis);
   const initialized = useRef(false);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const [loadingAudioId, setLoadingAudioId] = useState<string | null>(null);
+  const [audioProgress, setAudioProgress] = useState<{ [key: string]: number }>(
+    {},
+  );
+  const [audioDuration, setAudioDuration] = useState<{ [key: string]: number }>(
+    {},
+  );
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const startRecording = useCallback(
     async (currentId?: string) => {
@@ -386,6 +397,84 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     }
   }, [interviewId, onFinish, onExit]);
 
+  // 检测是否为纯数字（file_id）
+  const isFileId = (content: string): boolean => {
+    return /^\d+$/.test(content.trim());
+  };
+
+  // 播放音频消息
+  const handlePlayAudio = async (fileId: string) => {
+    try {
+      // 如果正在播放同一个音频，则暂停
+      if (playingAudioId === fileId && audioRef.current) {
+        audioRef.current.pause();
+        setPlayingAudioId(null);
+        return;
+      }
+
+      // 如果正在播放其他音频，先停止
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+
+      setLoadingAudioId(fileId);
+
+      // 获取文件下载链接
+      const downloadResponse = await fileService.getDownloadURL(fileId);
+
+      // 创建音频元素并播放
+      const audio = new Audio(downloadResponse.download_url);
+      audioRef.current = audio;
+
+      audio.onloadedmetadata = () => {
+        setAudioDuration((prev) => ({ ...prev, [fileId]: audio.duration }));
+      };
+
+      audio.onloadeddata = () => {
+        setLoadingAudioId(null);
+        setPlayingAudioId(fileId);
+      };
+
+      audio.ontimeupdate = () => {
+        setAudioProgress((prev) => ({ ...prev, [fileId]: audio.currentTime }));
+      };
+
+      audio.onended = () => {
+        setPlayingAudioId(null);
+        setAudioProgress((prev) => ({ ...prev, [fileId]: 0 }));
+      };
+
+      audio.onerror = () => {
+        setLoadingAudioId(null);
+        setPlayingAudioId(null);
+        console.error("Failed to play audio");
+      };
+
+      await audio.play();
+    } catch (error) {
+      console.error("Failed to load audio:", error);
+      setLoadingAudioId(null);
+      setPlayingAudioId(null);
+    }
+  };
+
+  // 调整音频进度
+  const handleSeekAudio = (fileId: string, time: number) => {
+    if (audioRef.current && playingAudioId === fileId) {
+      audioRef.current.currentTime = time;
+      setAudioProgress((prev) => ({ ...prev, [fileId]: time }));
+    }
+  };
+
+  // 格式化时间显示
+  const formatTime = (seconds: number): string => {
+    if (isNaN(seconds)) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
   // 倒计时逻辑
   useEffect(() => {
     if (!sessionFinishedModal.show) return;
@@ -676,34 +765,119 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                     </div>
                   </div>
                 )}
-                {messages.map((m, i) => (
-                  <div
-                    key={i}
-                    className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"} animate-in fade-in slide-in-from-top-4`}
-                  >
+                {messages.map((m, i) => {
+                  const isAudio = m.role === "user" && isFileId(m.content);
+                  const fileId = isAudio ? m.content.trim() : null;
+                  const isPlaying = fileId && playingAudioId === fileId;
+                  const isLoading = fileId && loadingAudioId === fileId;
+                  const currentTime = fileId ? audioProgress[fileId] || 0 : 0;
+                  const duration = fileId ? audioDuration[fileId] || 0 : 0;
+                  const progress =
+                    duration > 0 ? (currentTime / duration) * 100 : 0;
+
+                  return (
                     <div
-                      className={`max-w-[90%] p-5 rounded-3xl text-sm leading-relaxed border transition-all ${
-                        m.role === "assistant"
-                          ? "bg-white/5 text-white/80 border-white/10 rounded-tl-none"
-                          : "bg-blue-600/10 text-blue-100 border-blue-500/20 rounded-tr-none"
-                      }`}
+                      key={i}
+                      className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"} animate-in fade-in slide-in-from-top-4`}
                     >
-                      {m.content}
+                      {isAudio && fileId ? (
+                        <div className="bg-blue-600/90 text-white p-4 rounded-3xl rounded-tr-none shadow-lg shadow-blue-500/20 min-w-[250px] max-w-[320px] space-y-3">
+                          <div className="flex items-center gap-4">
+                            <button
+                              onClick={() => handlePlayAudio(fileId)}
+                              disabled={isLoading}
+                              className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center hover:scale-110 transition-transform disabled:opacity-50"
+                            >
+                              {isLoading ? (
+                                <Loader2 className="w-5 h-5 animate-spin" />
+                              ) : isPlaying ? (
+                                <Pause className="w-5 h-5 fill-current" />
+                              ) : (
+                                <Play className="w-5 h-5 fill-current" />
+                              )}
+                            </button>
+                            <div className="flex-1 space-y-1">
+                              <div className="flex items-end gap-1 h-6">
+                                {[
+                                  1, 2, 3, 4, 3, 2, 3, 4, 5, 6, 5, 4, 3, 4, 5,
+                                  4, 3, 2, 1,
+                                ].map((h, idx) => (
+                                  <div
+                                    key={idx}
+                                    className={`flex-1 bg-white/40 rounded-full transition-all ${isPlaying ? "animate-pulse" : ""}`}
+                                    style={{ height: `${h * 15}%` }}
+                                  ></div>
+                                ))}
+                              </div>
+                              <div className="flex justify-between items-center text-[10px] font-bold opacity-60">
+                                <span>Audio</span>
+                                <span>
+                                  {isLoading
+                                    ? lang === "zh"
+                                      ? "加载中..."
+                                      : "Loading..."
+                                    : isPlaying
+                                      ? lang === "zh"
+                                        ? "播放中"
+                                        : "Playing"
+                                      : lang === "zh"
+                                        ? "点击播放"
+                                        : "Click to play"}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          {duration > 0 && (
+                            <div className="space-y-1">
+                              <input
+                                type="range"
+                                min="0"
+                                max={duration}
+                                value={currentTime}
+                                onChange={(e) =>
+                                  handleSeekAudio(
+                                    fileId,
+                                    parseFloat(e.target.value),
+                                  )
+                                }
+                                className="w-full h-1 bg-white/20 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
+                                style={{
+                                  background: `linear-gradient(to right, white ${progress}%, rgba(255,255,255,0.2) ${progress}%)`,
+                                }}
+                              />
+                              <div className="flex justify-between text-[9px] font-bold opacity-60">
+                                <span>{formatTime(currentTime)}</span>
+                                <span>{formatTime(duration)}</span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div
+                          className={`max-w-[90%] p-5 rounded-3xl text-sm leading-relaxed border transition-all ${
+                            m.role === "assistant"
+                              ? "bg-white/5 text-white/80 border-white/10 rounded-tl-none"
+                              : "bg-blue-600/10 text-blue-100 border-blue-500/20 rounded-tr-none"
+                          }`}
+                        >
+                          {m.content}
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2 mt-2 px-1">
+                        <span className="text-[9px] text-white/20 uppercase tracking-widest font-black">
+                          {m.role === "assistant" ? t.interviewer : t.you}
+                        </span>
+                        <span className="text-[9px] text-white/10">•</span>
+                        <span className="text-[9px] text-white/20 font-bold">
+                          {new Date(m.timestamp).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 mt-2 px-1">
-                      <span className="text-[9px] text-white/20 uppercase tracking-widest font-black">
-                        {m.role === "assistant" ? t.interviewer : t.you}
-                      </span>
-                      <span className="text-[9px] text-white/10">•</span>
-                      <span className="text-[9px] text-white/20 font-bold">
-                        {new Date(m.timestamp).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </>
             )}
           </div>
