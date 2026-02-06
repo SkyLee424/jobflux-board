@@ -418,49 +418,49 @@ export class ErrorManager {
 
     // Determine message position based on error source
     private getMessagePosition(errorCode: number, source?: string): 'top' | 'bottom' | 'center' {
-        // Priority 1: Determine by error code range
-        // User related errors (3xxxx) - show in center (near forms)
-        if (errorCode >= 30000 && errorCode < 40000) {
-            return 'center';
-        }
+        // // Priority 1: Determine by error code range
+        // // User related errors (3xxxx) - show in center (near forms)
+        // if (errorCode >= 30000 && errorCode < 40000) {
+        //     return 'center';
+        // }
 
-        // File related errors (7xxxx) - show at bottom (file operation area)
-        if (errorCode >= 70000 && errorCode < 80000) {
-            return 'bottom';
-        }
+        // // File related errors (7xxxx) - show at bottom (file operation area)
+        // if (errorCode >= 70000 && errorCode < 80000) {
+        //     return 'bottom';
+        // }
 
-        // Interview related errors (6xxxx) - show at top (interview interface)
-        if (errorCode >= 60000 && errorCode < 70000) {
-            return 'top';
-        }
+        // // Interview related errors (6xxxx) - show at top (interview interface)
+        // if (errorCode >= 60000 && errorCode < 70000) {
+        //     return 'top';
+        // }
 
-        // Resume related errors (5xxxx) - show at bottom (file/upload area)
-        if (errorCode >= 50000 && errorCode < 60000) {
-            return 'bottom';
-        }
+        // // Resume related errors (5xxxx) - show at bottom (file/upload area)
+        // if (errorCode >= 50000 && errorCode < 60000) {
+        //     return 'bottom';
+        // }
 
-        // Priority 2: Determine by source if error code doesn't match specific ranges
-        if (source) {
-            // Authentication and user operations - center
-            if (source.includes('auth') || source.includes('user') || source.includes('login') || source.includes('register')) {
-                return 'center';
-            }
+        // // Priority 2: Determine by source if error code doesn't match specific ranges
+        // if (source) {
+        //     // Authentication and user operations - center
+        //     if (source.includes('auth') || source.includes('user') || source.includes('login') || source.includes('register')) {
+        //         return 'center';
+        //     }
 
-            // File operations - bottom
-            if (source.includes('file') || source.includes('upload') || source.includes('resume')) {
-                return 'bottom';
-            }
+        //     // File operations - bottom
+        //     if (source.includes('file') || source.includes('upload') || source.includes('resume')) {
+        //         return 'bottom';
+        //     }
 
-            // Interview operations - top
-            if (source.includes('interview') || source.includes('chat') || source.includes('session')) {
-                return 'top';
-            }
+        //     // Interview operations - top
+        //     if (source.includes('interview') || source.includes('chat') || source.includes('session')) {
+        //         return 'top';
+        //     }
 
-            // Configuration operations - top
-            if (source.includes('config') || source.includes('settings')) {
-                return 'top';
-            }
-        }
+        //     // Configuration operations - top
+        //     if (source.includes('config') || source.includes('settings')) {
+        //         return 'top';
+        //     }
+        // }
 
         // Default: show at top
         return 'top';
