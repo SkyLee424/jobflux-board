@@ -408,9 +408,16 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
                     : "hover:border-blue-500/50 hover:shadow-xl hover:scale-[1.01] cursor-pointer"
                 }`}
                 style={{ animationDelay: `${(index % 10) * 50}ms` }}
-                onClick={() =>
-                  !isTerminated && navigate(`/evaluation/${h.interview_id}`)
-                }
+                onClick={() => {
+                  if (isTerminated) return;
+                  // If interview is in progress (status === 1), resume it
+                  if (h.status === 1) {
+                    navigate(`/interview/${h.interview_id}`);
+                  } else {
+                    // Otherwise, view evaluation
+                    navigate(`/evaluation/${h.interview_id}`);
+                  }
+                }}
               >
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-4">

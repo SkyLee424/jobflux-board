@@ -625,10 +625,16 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                           ? "opacity-60 cursor-not-allowed"
                           : "hover:border-blue-500/50 hover:bg-white dark:hover:bg-white/5 cursor-pointer group active:scale-[0.98]"
                       }`}
-                      onClick={() =>
-                        !isTerminated &&
-                        navigate(`/evaluation/${h.interview_id}`)
-                      }
+                      onClick={() => {
+                        if (isTerminated) return;
+                        // If interview is in progress (status === 1), resume it
+                        if (h.status === 1) {
+                          navigate(`/interview/${h.interview_id}`);
+                        } else {
+                          // Otherwise, view evaluation
+                          navigate(`/evaluation/${h.interview_id}`);
+                        }
+                      }}
                     >
                       <div className="flex items-center gap-5">
                         <div
