@@ -62,9 +62,20 @@ export abstract class BaseService {
 
             if (this.isUserFriendlyError(error)) {
                 userFriendlyError = error;
+                console.log('[BaseService] Handling UserFriendlyError:', {
+                    code: userFriendlyError.code,
+                    action: userFriendlyError.action,
+                    message: userFriendlyError.message,
+                    source
+                });
             } else {
                 // Try to parse error message as API response
                 userFriendlyError = this.parseError(error);
+                console.log('[BaseService] Parsed error:', {
+                    original: error,
+                    parsed: userFriendlyError,
+                    source
+                });
             }
 
             if (userFriendlyError) {
@@ -100,7 +111,10 @@ export abstract class BaseService {
                 }
 
                 // Execute the error action
+                console.log('[BaseService] Executing error action:', userFriendlyError.action);
                 await this.errorManager.executeAction(userFriendlyError, source);
+            } else {
+                console.warn('[BaseService] Could not parse error:', error);
             }
         } catch (e) {
             console.error('Failed to handle error through ErrorManager:', e);

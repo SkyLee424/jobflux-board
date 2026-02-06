@@ -48,11 +48,23 @@ export enum ApiCode {
 }
 
 // User-friendly error structure
-export interface UserFriendlyError {
+export class UserFriendlyError extends Error {
     code: number;
-    message: string;
     action: 'REDIRECT_LOGIN' | 'SHOW_MESSAGE' | 'RETRY' | 'NOTIFY' | 'NONE';
     requestId?: string;
+
+    constructor(
+        code: number,
+        message: string,
+        action: 'REDIRECT_LOGIN' | 'SHOW_MESSAGE' | 'RETRY' | 'NOTIFY' | 'NONE',
+        requestId?: string
+    ) {
+        super(message);
+        this.name = 'UserFriendlyError';
+        this.code = code;
+        this.action = action;
+        this.requestId = requestId;
+    }
 }
 
 // API Error Handler
@@ -62,99 +74,99 @@ export class APIErrorHandler {
 
         // Success
         if (code === ApiCode.SUCCESS) {
-            return { code, message: '操作成功', action: 'NONE', requestId };
+            return new UserFriendlyError(code, '操作成功', 'NONE', requestId);
         }
 
         // Authentication errors (2xxxx): redirect to login
         if (code >= 20000 && code < 30000) {
-            return {
+            return new UserFriendlyError(
                 code,
-                message: code === ApiCode.NO_PERMISSION
+                code === ApiCode.NO_PERMISSION
                     ? '您没有权限执行此操作'
                     : '登录已失效，请重新登录',
-                action: 'REDIRECT_LOGIN',
-                requestId,
-            };
+                'REDIRECT_LOGIN',
+                requestId
+            );
         }
 
         // Business logic error handling
         switch (code) {
             // User related
             case ApiCode.USER_ALREADY_EXISTS:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: '该邮箱或手机号已被注册',
-                    action: 'SHOW_MESSAGE',
-                    requestId,
-                };
+                    '该邮箱或手机号已被注册',
+                    'SHOW_MESSAGE',
+                    requestId
+                );
             case ApiCode.USER_NOT_EXIST:
             case ApiCode.USER_PASSWORD_INCORRECT:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: '用户名或密码错误',
-                    action: 'SHOW_MESSAGE',
-                    requestId,
-                };
+                    '用户名或密码错误',
+                    'SHOW_MESSAGE',
+                    requestId
+                );
 
             // AI/LLM configuration
             case ApiCode.LLM_CONFIG_INVALID:
             case ApiCode.LLM_API_KEY_INVALID:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: 'AI 配置异常，请检查 API Key 设置',
-                    action: 'NOTIFY',
-                    requestId,
-                };
+                    'AI 配置异常，请检查 API Key 设置',
+                    'NOTIFY',
+                    requestId
+                );
 
             // Resume and interview
             case ApiCode.RESUME_NOT_EXIST:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: '简历文件不存在或已被删除',
-                    action: 'SHOW_MESSAGE',
-                    requestId,
-                };
+                    '简历文件不存在或已被删除',
+                    'SHOW_MESSAGE',
+                    requestId
+                );
             case ApiCode.INTERVIEW_CANNOT_TERMINATE:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: '当前面试状态无法强制结束',
-                    action: 'SHOW_MESSAGE',
-                    requestId,
-                };
+                    '当前面试状态无法强制结束',
+                    'SHOW_MESSAGE',
+                    requestId
+                );
 
             // File related
             case ApiCode.FILE_NOT_EXIST:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: '文件不存在',
-                    action: 'SHOW_MESSAGE',
-                    requestId,
-                };
+                    '文件不存在',
+                    'SHOW_MESSAGE',
+                    requestId
+                );
             case ApiCode.UNKNOWN_FILE_TYPE:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: '不支持的文件格式',
-                    action: 'SHOW_MESSAGE',
-                    requestId,
-                };
+                    '不支持的文件格式',
+                    'SHOW_MESSAGE',
+                    requestId
+                );
 
             // System errors
             case ApiCode.INTERNAL_ERROR:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: '系统繁忙，请稍后再试',
-                    action: 'RETRY',
-                    requestId,
-                };
+                    '系统繁忙，请稍后再试',
+                    'RETRY',
+                    requestId
+                );
 
             // Default fallback
             default:
-                return {
+                return new UserFriendlyError(
                     code,
-                    message: message || '请求执行失败',
-                    action: 'SHOW_MESSAGE',
-                    requestId,
-                };
+                    message || '请求执行失败',
+                    'SHOW_MESSAGE',
+                    requestId
+                );
         }
     }
 }
@@ -244,7 +256,8 @@ export class APIClient {
                 window.dispatchEvent(new CustomEvent('auth:required'));
             }
 
-            throw new Error(error.message);
+            // Throw the UserFriendlyError so BaseService can handle it properly
+            throw error;
         }
 
         return apiResponse.data;
@@ -272,10 +285,15 @@ export class APIClient {
             const response = await fetch(url, fetchOptions);
             return await this.handleResponse<T>(response);
         } catch (error) {
-            if (error instanceof Error) {
+            if (error instanceof UserFriendlyError) {
                 throw error;
             }
-            throw new Error('Network request failed');
+            throw new UserFriendlyError(
+                10001,
+                '请求执行失败',
+                'SHOW_MESSAGE',
+                ''
+            );
         }
     }
 

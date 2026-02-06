@@ -1,207 +1,223 @@
-# API 错误处理基础设施
-
-本文档描述了 API 错误处理集成系统的核心基础设施组件。
+# API 错误处理集成系统
 
 ## 概述
 
-错误处理基础设施提供了统一的方式来处理 API 错误，包括：
+本系统提供了统一的 API 错误处理机制，让 React 组件能够自动响应不同类型的 API 错误。系统已完全集成到应用中，所有服务层的 API 调用都会自动处理错误。
 
-- 错误状态管理（ErrorProvider Context）
-- 错误动作执行（ErrorManager）
-- 通知系统（NotificationSystem）
-- 路由导航（Router）
+## 架构组件
 
-## 核心组件
+### 1. ErrorProvider (React Context)
 
-### 1. ErrorManager
+- 位置：`services/error-context.tsx`
+- 功能：提供全局错误状态管理
+- 集成：已在 `App.tsx` 中作为最外层 Provider 包装整个应用
 
-`ErrorManager` 类负责执行具体的错误处理动作。
+### 2. ErrorManager (错误管理器)
 
-**主要功能：**
+- 位置：`services/error-handling.ts`
+- 功能：执行具体的错误处理动作
+- 初始化：在 `App.tsx` 中创建并设置为全局单例
 
-- 根据错误类型执行不同的处理动作
-- 认证错误：清除 token 并重定向到登录页
-- 业务错误：显示用户友好的错误消息
-- 系统错误：提供重试机制
-- 配置错误：显示系统通知
+### 3. NotificationSystem (通知系统)
 
-**使用示例：**
+- 位置：`services/notification-system.ts`
+- 功能：显示错误消息、通知和重试提示
+- 实现：使用浏览器事件系统，UI 组件可监听事件显示通知
 
-```typescript
-import { ErrorManager } from "./error-handling";
-import { BrowserRouter } from "./router";
-import { BasicNotificationSystem } from "./notification-system";
+### 4. Router (路由管理)
 
-// 创建实例
-const router = new BrowserRouter();
-const notificationSystem = new BasicNotificationSystem();
-const errorManager = new ErrorManager(router, notificationSystem);
+- 位置：`services/router.ts`
+- 功能：处理页面导航和路径保存/恢复
+- 集成：与应用的 phase-based 路由系统集成
 
-// 设置全局实例
-ErrorManager.setInstance(errorManager);
+### 5. BaseService (服务基类)
 
-// 执行错误处理
-await errorManager.executeAction(userFriendlyError, "auth-login");
+- 位置：`services/base-service.ts`
+- 功能：为所有服务提供自动错误处理
+- 使用：所有服务类（AuthService、InterviewService 等）都继承此类
+
+## 错误处理流程
+
+```
+API 调用 → 错误发生 → BaseService.handleAPICall
+    ↓
+APIErrorHandler.handle (解析错误)
+    ↓
+ErrorManager.executeAction (执行动作)
+    ↓
+根据 action 类型执行相应操作：
+- REDIRECT_LOGIN: 清除认证信息 → 保存当前路径 → 重定向到登录页
+- SHOW_MESSAGE: 显示错误消息（位置根据错误来源确定）
+- RETRY: 显示重试按钮（支持指数退避）
+- NOTIFY: 显示系统通知（配置错误等）
+- NONE: 不执行任何操作
 ```
 
-### 2. ErrorProvider Context
+## 服务实例初始化
 
-`ErrorProvider` 是一个 React Context，用于在组件树中管理错误状态。
-
-**主要功能：**
-
-- 添加、移除、清除错误
-- 处理错误并执行相应动作
-- 管理多个错误状态
-- 自动清理过期错误
-
-**使用示例：**
+所有服务实例在 `App.tsx` 中通过 `useEffect` 自动设置 ErrorManager：
 
 ```typescript
-import { ErrorProvider } from './error-context';
+useEffect(() => {
+  if (errorManager) {
+    authService.setErrorManager(errorManager);
+    resumeService.setErrorManager(errorManager);
+    interviewService.setErrorManager(errorManager);
+    abilityService.setErrorManager(errorManager);
+    configurationService.setErrorManager(errorManager);
+    fileService.setErrorManager(errorManager);
 
-function App() {
-  return (
-    <ErrorProvider errorManager={errorManager}>
-      <YourApp />
-    </ErrorProvider>
-  );
+    console.log("ErrorManager initialized and set for all services");
+  }
+}, [errorManager]);
+```
+
+## 错误类型和处理策略
+
+### 1. 认证错误 (2xxxx)
+
+- **动作**: REDIRECT_LOGIN
+- **处理**:
+  - 清除 localStorage 和 sessionStorage 中的认证信息
+  - 保存当前页面路径
+  - 显示警告消息
+  - 重定向到登录页
+  - 登录成功后恢复原路径
+
+### 2. 业务逻辑错误 (3xxxx, 5xxxx, 6xxxx, 7xxxx)
+
+- **动作**: SHOW_MESSAGE
+- **处理**:
+  - 根据错误码和来源确定显示位置（top/center/bottom）
+  - 显示用户友好的错误消息
+  - 5 秒后自动隐藏
+  - 支持手动关闭
+
+### 3. 系统错误 (1xxxx)
+
+- **动作**: RETRY
+- **处理**:
+  - 显示重试按钮
+  - 支持指数退避重试（1s, 2s, 4s）
+  - 显示重试进度
+  - 最多重试 3 次
+  - 达到最大次数后显示联系支持提示
+
+### 4. 配置错误 (4xxxx)
+
+- **动作**: NOTIFY
+- **处理**:
+  - 显示系统通知栏
+  - 提供"前往配置"操作按钮
+  - 不自动隐藏
+  - 支持手动关闭
+
+## 使用方法
+
+### 在组件中使用
+
+```typescript
+import { useErrorHandler } from './services/error-context';
+
+function MyComponent() {
+  const { handleError, errors, clearErrors } = useErrorHandler('my-component');
+
+  const handleAction = async () => {
+    try {
+      await someAPICall();
+    } catch (error) {
+      // 错误会自动被 BaseService 处理
+      // 组件可以选择显示额外的本地错误处理
+      console.error('Action failed:', error);
+    }
+  };
+
+  return <div>...</div>;
 }
 ```
 
-### 3. NotificationSystem
+### 在服务中使用
 
-`NotificationSystem` 接口定义了通知系统的标准方法。
-
-**主要功能：**
-
-- 显示错误消息
-- 显示系统通知
-- 显示重试提示
-- 自动隐藏和手动关闭
-
-**实现：**
-
-- `BasicNotificationSystem`：基础实现，使用浏览器事件系统
-
-**使用示例：**
+服务类已经自动继承了错误处理能力，无需额外代码：
 
 ```typescript
-import { BasicNotificationSystem } from "./notification-system";
-
-const notificationSystem = new BasicNotificationSystem();
-
-// 显示消息
-notificationSystem.showMessage("操作失败", "error", {
-  duration: 5000,
-  closable: true,
-});
-
-// 显示通知
-notificationSystem.showNotification("配置错误", "API Key 无效", {
-  actions: [{ label: "前往配置", onClick: () => router.push("/config") }],
-});
-
-// 显示重试提示
-notificationSystem.showRetryPrompt(
-  "系统繁忙",
-  () => {
-    // 重试逻辑
-  },
-  { maxRetries: 3 },
-);
-```
-
-### 4. Router
-
-`Router` 接口定义了路由导航的标准方法。
-
-**主要功能：**
-
-- 页面导航（push/replace）
-- 保存和恢复重定向路径
-- 获取当前路径
-
-**实现：**
-
-- `BrowserRouter`：基于浏览器 History API 的实现
-
-**使用示例：**
-
-```typescript
-import { BrowserRouter } from "./router";
-
-const router = new BrowserRouter();
-
-// 保存当前路径
-router.saveCurrentPath();
-
-// 重定向到登录
-router.replace("/login");
-
-// 登录成功后恢复路径
-const redirectPath = router.getRedirectPath();
-if (redirectPath) {
-  router.push(redirectPath);
-  router.clearRedirectPath();
+class MyService extends BaseService {
+  async myMethod() {
+    // handleAPICall 会自动处理错误
+    return this.handleAPICall(
+      () => apiClient.post("/endpoint", data),
+      "my-service-method",
+    );
+  }
 }
 ```
 
-## 类型定义
+## 测试
 
-### ErrorState
+### 单元测试
 
-```typescript
-interface ErrorState {
-  id: string; // 唯一标识符
-  code: number; // API 错误码
-  message: string; // 用户友好的错误消息
-  action: ErrorAction; // 错误处理动作
-  requestId?: string; // API 请求 ID
-  timestamp: number; // 错误发生时间戳
-  source?: string; // 错误来源
-  retryCount?: number; // 重试次数
-  maxRetries?: number; // 最大重试次数
-  retryable?: boolean; // 是否可重试
-}
+- `App.test.tsx`: 验证 ErrorProvider 集成
+- `services/error-handling-integration.test.ts`: 验证 ErrorManager 各种错误处理动作
+- `services/base-service.test.ts`: 验证 BaseService 错误处理流程
+
+### 运行测试
+
+```bash
+npm test -- error-handling-integration.test.ts --run
 ```
 
-### ErrorAction
+## 调试
 
-```typescript
-enum ErrorAction {
-  REDIRECT_LOGIN = "REDIRECT_LOGIN", // 重定向到登录页
-  SHOW_MESSAGE = "SHOW_MESSAGE", // 显示错误消息
-  RETRY = "RETRY", // 提供重试机制
-  NOTIFY = "NOTIFY", // 显示系统通知
-  NONE = "NONE", // 不执行任何操作
-}
+在浏览器控制台中，你应该看到：
+
+```
+ErrorManager initialized and set for all services
 ```
 
-## 事件系统
+如果看到以下错误，说明 ErrorManager 未正确初始化：
 
-通知系统使用浏览器自定义事件进行通信：
+```
+ErrorManager not available, skipping error handling
+```
 
-- `notification:message` - 显示消息
-- `notification:notify` - 显示通知
-- `notification:retry` - 显示重试提示
-- `notification:hide-message` - 隐藏消息
-- `notification:hide-notification` - 隐藏通知
+## 已知问题和解决方案
 
-UI 组件可以监听这些事件来显示相应的通知界面。
+### 问题：认证错误不重定向
 
-## 集成步骤
+**原因**: 服务实例在模块加载时创建，此时 ErrorManager 还未初始化
 
-1. 创建 ErrorManager 实例
-2. 在应用根组件中添加 ErrorProvider
-3. 在服务层集成错误处理
-4. 在组件中使用 useErrorContext hook
+**解决方案**: 在 `App.tsx` 的 `useEffect` 中，当 ErrorManager 创建后，立即更新所有服务实例的 errorManager 引用
 
-详细的集成步骤将在后续任务中实现。
+### 问题：错误消息显示位置不正确
 
-## 注意事项
+**原因**: 错误来源（source）参数未正确传递
 
-- ErrorManager 使用单例模式，确保全局只有一个实例
-- ErrorProvider 必须在组件树的顶层使用
-- 通知系统的 UI 实现需要在后续任务中完成
-- Router 实现可以根据实际使用的路由库进行替换
+**解决方案**: 在调用 `handleAPICall` 时，确保传递有意义的 source 参数，如 'auth-login', 'interview-create' 等
+
+## 扩展性
+
+### 添加新的错误类型
+
+1. 在 `services/api.ts` 的 `APIErrorHandler.handle()` 中添加新的错误码映射
+2. 在 `services/error-handling.ts` 的 `ErrorManager.executeAction()` 中添加新的处理逻辑
+3. 其他组件无需修改
+
+### 添加新的通知类型
+
+1. 在 `NotificationSystem` 接口中添加新方法
+2. 在 `BasicNotificationSystem` 中实现该方法
+3. 在 `ErrorManager` 中调用新方法
+
+## 性能考虑
+
+- ErrorManager 使用单例模式，避免重复创建
+- 服务实例在应用启动时创建一次，后续只更新 errorManager 引用
+- 错误处理是异步的，不会阻塞主线程
+- 通知系统使用浏览器事件，性能开销极小
+
+## 安全性
+
+- 认证错误会清除所有本地存储的敏感信息
+- 支持 localStorage 和 sessionStorage 双重清理
+- 错误消息不包含敏感的技术细节
+- 所有错误都经过 APIErrorHandler 转换为用户友好的消息

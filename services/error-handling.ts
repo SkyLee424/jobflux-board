@@ -219,6 +219,13 @@ export class ErrorManager {
     async executeAction(error: UserFriendlyError, source?: string): Promise<void> {
         const action = error.action as ErrorAction;
 
+        console.log('[ErrorManager] Executing action:', {
+            action,
+            code: error.code,
+            message: error.message,
+            source
+        });
+
         switch (action) {
             case ErrorAction.REDIRECT_LOGIN:
                 await this.handleRedirectLogin(error);
@@ -234,6 +241,7 @@ export class ErrorManager {
                 break;
             case ErrorAction.NONE:
                 // Do nothing for NONE action
+                console.log('[ErrorManager] NONE action - no operation');
                 break;
             default:
                 console.warn(`Unknown error action: ${action}`);
@@ -242,8 +250,11 @@ export class ErrorManager {
 
     // Handle authentication errors - redirect to login
     private async handleRedirectLogin(error: UserFriendlyError): Promise<void> {
+        console.log('[ErrorManager] Handling REDIRECT_LOGIN');
+
         // Save current path for redirect after login
         this.router.saveCurrentPath();
+        console.log('[ErrorManager] Current path saved');
 
         // Clear authentication token and user data
         // Use multiple methods to ensure complete cleanup
@@ -251,10 +262,13 @@ export class ErrorManager {
             // Clear from localStorage
             localStorage.removeItem('access_token');
             localStorage.removeItem('user_profile');
+            localStorage.removeItem('jobflux-user');
 
             // Clear from sessionStorage if exists
             sessionStorage.removeItem('access_token');
             sessionStorage.removeItem('user_profile');
+
+            console.log('[ErrorManager] Auth data cleared');
         } catch (e) {
             console.error('Failed to clear authentication data:', e);
         }
@@ -266,8 +280,11 @@ export class ErrorManager {
             { duration: 3000, closable: true }
         );
 
+        console.log('[ErrorManager] Warning message shown');
+
         // Redirect to login page after a short delay
         setTimeout(() => {
+            console.log('[ErrorManager] Redirecting to auth page');
             this.router.replace('auth');
         }, 500);
     }
