@@ -48,7 +48,6 @@ export const NotFound: React.FC = () => {
         to="/dashboard"
         className="group flex items-center gap-3 px-8 py-4 bg-black dark:bg-white text-white dark:text-black rounded-xl font-bold hover:scale-105 transition-transform duration-200 shadow-lg"
       >
-        <Home className="w-5 h-5" />
         <span>{t.backToDashboard}</span>
       </Link>
 

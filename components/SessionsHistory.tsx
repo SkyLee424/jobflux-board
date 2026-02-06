@@ -402,7 +402,7 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
             return (
               <div
                 key={h.interview_id}
-                className={`group bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2rem] p-8 shadow-md transition-all animate-in fade-in slide-in-from-bottom-4 ${
+                className={`group bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-[2rem] p-8 shadow-md transition-all animate-in fade-in slide-in-from-bottom-4 h-[320px] flex flex-col ${
                   isTerminated
                     ? "opacity-60 cursor-not-allowed"
                     : "hover:border-blue-500/50 hover:shadow-xl hover:scale-[1.01] cursor-pointer"
@@ -463,23 +463,14 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
                   </span>
                 </div>
 
-                <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed font-medium mb-6">
-                  {h.overall_feedback ||
-                    "Interview in progress or no feedback available yet."}
-                </p>
+                <div className="flex-1 mb-6 overflow-hidden">
+                  <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-3 leading-relaxed font-medium">
+                    {h.overall_feedback ||
+                      "Interview in progress or no feedback available yet."}
+                  </p>
+                </div>
 
-                <div className="flex items-center justify-between pt-6 border-t border-gray-100 dark:border-white/5">
-                  <div className="flex -space-x-2">
-                    {h.radar_data_snapshot &&
-                      (h.radar_data_snapshot || []).slice(0, 3).map((d, i) => (
-                        <div
-                          key={i}
-                          className="w-6 h-6 rounded-full border-2 border-white dark:border-black bg-blue-500/20 text-blue-600 text-[8px] font-black flex items-center justify-center"
-                        >
-                          {d.score}
-                        </div>
-                      ))}
-                  </div>
+                <div className="flex items-center justify-between pt-6 border-t border-gray-100 dark:border-white/5 mt-auto">
                   {!isTerminated && (
                     <div className="flex items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest group-hover:translate-x-1 transition-transform">
                       {t.viewDetails}

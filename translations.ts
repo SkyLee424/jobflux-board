@@ -286,7 +286,7 @@ export const translations = {
     username: "用户名",
     password: "密码",
     welcomeBack: "欢迎回来",
-    yourDashboard: "控制台",
+    yourDashboard: "仪表盘",
     recentSessions: "最近面试记录",
     viewDetails: "查看详情",
     noSessions: "暂无面试记录。开始你的第一次模拟吧！",
@@ -378,7 +378,7 @@ export const translations = {
     savingConfiguration: "保存配置中...",
     pageNotFound: "页面未找到",
     pageNotFoundMessage: "您访问的页面不存在或已被移动。",
-    backToDashboard: "返回仪表板",
+    backToDashboard: "返回仪表盘",
     loading: "加载中...",
     loadingPage: "正在加载页面...",
   }

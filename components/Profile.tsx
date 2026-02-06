@@ -740,7 +740,7 @@ const Profile: React.FC<ProfileProps> = ({
                     {isPDF ? (
                       <iframe
                         src={`data:application/pdf;base64,${resumeFileData}#toolbar=0&navpanes=0&scrollbar=1`}
-                        className="w-full h-[800px] rounded-2xl border-none shadow-inner"
+                        className="w-full h-[800px] border-none shadow-inner"
                         title="Resume Visual Preview"
                       />
                     ) : isDOCX ? (

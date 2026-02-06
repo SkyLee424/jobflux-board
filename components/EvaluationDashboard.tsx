@@ -471,7 +471,9 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto px-8 md:px-10 pb-8 custom-scrollbar">
-          <div className="space-y-8 max-w-5xl mx-auto">
+          <div
+            className={`${chatHistory && chatHistory.length > 0 ? "space-y-8" : "h-full flex items-center justify-center"} max-w-5xl mx-auto`}
+          >
             {chatHistory && chatHistory.length > 0 ? (
               (chatHistory || []).map((msg, idx) => {
                 const isAudio = msg.role === 1 && isFileId(msg.content);
@@ -590,7 +592,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
                 );
               })
             ) : (
-              <div className="text-center py-20 opacity-30 flex flex-col items-center">
+              <div className="text-center flex flex-col items-center opacity-30">
                 <MessageSquare className="w-12 h-12 mb-4" />
                 <p className="text-sm italic">{t.noHistory}</p>
               </div>
