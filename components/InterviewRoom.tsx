@@ -26,6 +26,7 @@ interface InterviewRoomProps {
   config: InterviewConfig;
   onFinish: (result: InterviewResult) => void;
   onExit: () => void;
+  resumeInterviewId?: string | null;
 }
 
 type RoomState =
@@ -44,15 +45,19 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
   config,
   onFinish,
   onExit,
+  resumeInterviewId,
 }) => {
   const { t, lang } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [state, setState] = useState<RoomState>("IDLE");
   const [interviewerText, setInterviewerText] = useState("");
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
-  const [interviewId, setInterviewId] = useState<string | null>(null);
+  const [interviewId, setInterviewId] = useState<string | null>(
+    resumeInterviewId || null,
+  );
   const [sessionFinishedModal, setSessionFinishedModal] =
     useState<SessionFinishedModal>({ show: false, countdown: 5 });
+  const [isLoadingHistory, setIsLoadingHistory] = useState(!!resumeInterviewId);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -243,22 +248,50 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
     const initInterview = async () => {
       try {
-        const interviewRequest: InterviewCreateRequest = {
-          job_description: config.jobDescription,
-          interview_type: config.type === "Technical" ? 1 : 2,
-          interview_preference:
-            config.preference === "Trivia"
-              ? 1
-              : config.preference === "Project-based"
-                ? 2
-                : 3,
-          is_stress_test: config.isStressMode ? 1 : 0,
-        };
-        const interviewResponse =
-          await interviewService.createInterview(interviewRequest);
-        setInterviewId(interviewResponse.interview_id);
+        // If resuming an existing interview, load chat history
+        if (resumeInterviewId) {
+          setIsLoadingHistory(true);
+          try {
+            // Load chat history
+            const chatHistory = await interviewService.getChatHistory(
+              resumeInterviewId,
+              { page: 1, size: 100 },
+            );
+
+            // Convert API chat history to ChatMessage format
+            const convertedMessages: ChatMessage[] = chatHistory.list.map(
+              (msg) => ({
+                role: msg.role === 1 ? "user" : "assistant",
+                content: msg.content,
+                timestamp: new Date(msg.created_at).getTime(),
+              }),
+            );
+
+            setMessages(convertedMessages);
+          } catch (error) {
+            console.error("Failed to load chat history:", error);
+          } finally {
+            setIsLoadingHistory(false);
+          }
+        } else {
+          // Create new interview
+          const interviewRequest: InterviewCreateRequest = {
+            job_description: config.jobDescription,
+            interview_type: config.type === "Technical" ? 1 : 2,
+            interview_preference:
+              config.preference === "Trivia"
+                ? 1
+                : config.preference === "Project-based"
+                  ? 2
+                  : 3,
+            is_stress_test: config.isStressMode ? 1 : 0,
+          };
+          const interviewResponse =
+            await interviewService.createInterview(interviewRequest);
+          setInterviewId(interviewResponse.interview_id);
+        }
       } catch (error) {
-        console.error("Failed to create interview:", error);
+        console.error("Failed to initialize interview:", error);
         setState("IDLE");
       }
     };
@@ -275,16 +308,16 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
           .forEach((track) => track.stop());
       }
     };
-  }, [config]);
+  }, [config, resumeInterviewId]);
 
   useEffect(() => {
-    if (interviewId && !isExitingRef.current) {
+    if (interviewId && !isExitingRef.current && !isLoadingHistory) {
       const timer = setTimeout(() => {
         startRecording(interviewId);
       }, 800);
       return () => clearTimeout(timer);
     }
-  }, [interviewId, startRecording]);
+  }, [interviewId, startRecording, isLoadingHistory]);
 
   useEffect(() => {
     if (dialogScrollRef.current) {
@@ -453,7 +486,11 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
               className={`w-2 h-2 rounded-full ${state !== "IDLE" ? "bg-blue-500 animate-pulse" : "bg-gray-500"}`}
             ></div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">
-              {state}
+              {isLoadingHistory
+                ? lang === "zh"
+                  ? "加载历史记录..."
+                  : "Loading History..."
+                : state}
             </span>
           </div>
         </div>
@@ -611,7 +648,16 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
             ref={transcriptScrollRef}
             className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar"
           >
-            {messages.length === 0 ? (
+            {isLoadingHistory ? (
+              <div className="text-center py-32 flex flex-col items-center gap-6">
+                <Loader2 className="w-16 h-16 animate-spin text-blue-500" />
+                <p className="text-sm font-bold uppercase tracking-widest text-white/40">
+                  {lang === "zh"
+                    ? "加载历史对话..."
+                    : "Loading Chat History..."}
+                </p>
+              </div>
+            ) : messages.length === 0 ? (
               <div className="text-center py-32 opacity-10 flex flex-col items-center gap-6">
                 <MessageSquare className="w-16 h-16" />
                 <p className="text-sm font-bold uppercase tracking-widest">
@@ -619,34 +665,46 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                 </p>
               </div>
             ) : (
-              messages.map((m, i) => (
-                <div
-                  key={i}
-                  className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"} animate-in fade-in slide-in-from-top-4`}
-                >
+              <>
+                {resumeInterviewId && (
+                  <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 mb-4 animate-in fade-in slide-in-from-top-4">
+                    <div className="flex items-center gap-2 text-blue-400 text-xs font-bold uppercase tracking-widest">
+                      <History className="w-4 h-4" />
+                      {lang === "zh"
+                        ? "已恢复之前的面试会话"
+                        : "Resumed Previous Interview Session"}
+                    </div>
+                  </div>
+                )}
+                {messages.map((m, i) => (
                   <div
-                    className={`max-w-[90%] p-5 rounded-3xl text-sm leading-relaxed border transition-all ${
-                      m.role === "assistant"
-                        ? "bg-white/5 text-white/80 border-white/10 rounded-tl-none"
-                        : "bg-blue-600/10 text-blue-100 border-blue-500/20 rounded-tr-none"
-                    }`}
+                    key={i}
+                    className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"} animate-in fade-in slide-in-from-top-4`}
                   >
-                    {m.content}
+                    <div
+                      className={`max-w-[90%] p-5 rounded-3xl text-sm leading-relaxed border transition-all ${
+                        m.role === "assistant"
+                          ? "bg-white/5 text-white/80 border-white/10 rounded-tl-none"
+                          : "bg-blue-600/10 text-blue-100 border-blue-500/20 rounded-tr-none"
+                      }`}
+                    >
+                      {m.content}
+                    </div>
+                    <div className="flex items-center gap-2 mt-2 px-1">
+                      <span className="text-[9px] text-white/20 uppercase tracking-widest font-black">
+                        {m.role === "assistant" ? t.interviewer : t.you}
+                      </span>
+                      <span className="text-[9px] text-white/10">•</span>
+                      <span className="text-[9px] text-white/20 font-bold">
+                        {new Date(m.timestamp).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 mt-2 px-1">
-                    <span className="text-[9px] text-white/20 uppercase tracking-widest font-black">
-                      {m.role === "assistant" ? t.interviewer : t.you}
-                    </span>
-                    <span className="text-[9px] text-white/10">•</span>
-                    <span className="text-[9px] text-white/20 font-bold">
-                      {new Date(m.timestamp).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  </div>
-                </div>
-              ))
+                ))}
+              </>
             )}
           </div>
         </div>

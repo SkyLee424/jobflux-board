@@ -36,6 +36,7 @@ export interface InterviewResult {
 export interface InterviewHistoryItem {
     interview_id: string;
     interview_type: number;
+    interview_preference: number;
     is_stress_test: boolean;
     status: number;
     created_at: string;

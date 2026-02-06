@@ -242,10 +242,16 @@ const App: React.FC = () => {
     setPhase("EVALUATION");
   };
 
-  const handleViewResult = (interviewId: string) => {
+  const handleViewResult = async (interviewId: string, status?: number) => {
     setPreviousPhase(phase);
     setActiveResult(interviewId);
-    setPhase("EVALUATION");
+
+    // If status is 1 (In Progress), go to interview room to resume
+    if (status === 1) {
+      setPhase("INTERVIEW");
+    } else {
+      setPhase("EVALUATION");
+    }
   };
 
   const handleBackFromEvaluation = () => {
@@ -368,6 +374,7 @@ const App: React.FC = () => {
                   config={config}
                   onFinish={handleInterviewFinish}
                   onExit={handleGoDashboard}
+                  resumeInterviewId={activeResult}
                 />
               )}
 
