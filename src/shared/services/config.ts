@@ -6,10 +6,10 @@ export interface APIConfig {
     timeout?: number;
 }
 
-// Default configuration
+// Default configuration using nginx proxy paths
 const DEFAULT_CONFIG: APIConfig = {
-    basicServiceBaseURL: '/jobflux-service',
-    cognitiveServiceBaseURL: '/jobflux-service',
+    basicServiceBaseURL: '/apis/basic',
+    cognitiveServiceBaseURL: '/apis/cognitive',
     timeout: 30000, // 30 seconds
 };
 
