@@ -350,6 +350,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     label: t[rk.key as keyof typeof t] || rk.label,
   }));
 
+  // Calculate completed interviews count (status === 2)
+  const completedInterviewsCount = useMemo(() => {
+    return history.filter((h) => h.status === 2).length;
+  }, [history]);
+
   return (
     <div className="w-full max-w-7xl mx-auto py-10 px-6 md:px-10 space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
@@ -704,7 +709,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                   <Award className="w-10 h-10 text-white" />
                 </div>
                 <h3 className="text-9xl font-black mb-2 tracking-tighter tabular-nums drop-shadow-2xl">
-                  {history?.length || 0}
+                  {completedInterviewsCount}
                 </h3>
                 <p className="text-blue-100 text-xs font-black tracking-[0.2em] uppercase opacity-70">
                   {t.interviewsCompleted}
