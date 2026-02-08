@@ -226,6 +226,19 @@ export const translations = {
     // Additional translations
     abilityLevel: "Ability Level",
     noFeedbackYet: "Interview in progress or no feedback available yet.",
+    // Interview Type Labels
+    interviewTypeTechnicalLabel: "Technical",
+    interviewTypeHRLabel: "HR",
+    // Interview Preference Labels
+    interviewPreferenceTrivia: "Trivia",
+    interviewPreferenceProject: "Project-based",
+    interviewPreferenceBalanced: "Balanced",
+    // Room State Labels
+    roomStateIdle: "IDLE",
+    roomStateRecording: "RECORDING",
+    roomStateThinking: "THINKING",
+    roomStateSpeaking: "SPEAKING",
+    roomStateGeneratingResults: "GENERATING RESULTS",
     parsedContent: "Parsed Content",
     workExperience: "Work Experience",
     projectExperience: "Project Experience",
@@ -460,7 +473,7 @@ export const translations = {
     interviewStatusTerminated: "已中断",
     // Interview Types
     interviewTypeTechnical: "技术面试",
-    interviewTypeHR: "综合面试",
+    interviewTypeHR: "HR 面试",
     interviewStressMode: "压力模式",
     // Interview Room Messages
     interviewPermissionError: "无法访问摄像头或麦克风，请检查权限设置。",
@@ -484,6 +497,19 @@ export const translations = {
     // Additional translations
     abilityLevel: "能力等级",
     noFeedbackYet: "面试进行中或暂无反馈。",
+    // Interview Type Labels
+    interviewTypeTechnicalLabel: "技术面试",
+    interviewTypeHRLabel: "HR 面试",
+    // Interview Preference Labels
+    interviewPreferenceTrivia: "偏八股",
+    interviewPreferenceProject: "偏项目",
+    interviewPreferenceBalanced: "平衡",
+    // Room State Labels
+    roomStateIdle: "空闲",
+    roomStateRecording: "录音中",
+    roomStateThinking: "思考中",
+    roomStateSpeaking: "回答中",
+    roomStateGeneratingResults: "生成结果中",
     parsedContent: "已解析内容",
     workExperience: "工作经验",
     projectExperience: "项目经验",

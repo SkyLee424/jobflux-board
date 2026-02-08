@@ -55,6 +55,40 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
   const { id: urlInterviewId } = useParams<{ id?: string }>();
   const navigate = useNavigate();
 
+  // Helper function to translate interview type
+  const getInterviewTypeLabel = (type: string): string => {
+    if (type === "Technical") return t.interviewTypeTechnicalLabel;
+    if (type === "HR") return t.interviewTypeHRLabel;
+    return type;
+  };
+
+  // Helper function to translate interview preference
+  const getInterviewPreferenceLabel = (preference: string): string => {
+    if (preference === "Trivia" || preference === "Base")
+      return t.interviewPreferenceTrivia;
+    if (preference === "Project-based") return t.interviewPreferenceProject;
+    if (preference === "Balanced") return t.interviewPreferenceBalanced;
+    return preference;
+  };
+
+  // Helper function to translate room state
+  const getRoomStateLabel = (state: RoomState): string => {
+    switch (state) {
+      case "IDLE":
+        return t.roomStateIdle;
+      case "RECORDING":
+        return t.roomStateRecording;
+      case "THINKING":
+        return t.roomStateThinking;
+      case "SPEAKING":
+        return t.roomStateSpeaking;
+      case "GENERATING_RESULTS":
+        return t.roomStateGeneratingResults;
+      default:
+        return state;
+    }
+  };
+
   // 优先使用 URL 参数中的 ID，其次使用 props 传入的 ID
   const effectiveInterviewId = urlInterviewId || resumeInterviewId;
 
@@ -585,10 +619,10 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
           <div className="hidden md:flex items-center gap-2 ml-4">
             <span className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-white/50">
-              {config.type}
+              {getInterviewTypeLabel(config.type)}
             </span>
             <span className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-white/50">
-              {config.preference}
+              {getInterviewPreferenceLabel(config.preference)}
             </span>
             {config.isStressMode && (
               <span className="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-400 rounded-full text-[10px] font-black uppercase tracking-widest">
@@ -602,7 +636,9 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
               className={`w-2 h-2 rounded-full ${state !== "IDLE" ? "bg-blue-500 animate-pulse" : "bg-gray-500"}`}
             ></div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">
-              {isLoadingHistory ? t.interviewLoadingHistory : state}
+              {isLoadingHistory
+                ? t.interviewLoadingHistory
+                : getRoomStateLabel(state)}
             </span>
           </div>
         </div>
