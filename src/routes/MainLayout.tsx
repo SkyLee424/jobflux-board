@@ -1,7 +1,7 @@
 import React from "react";
 import { Outlet } from "react-router-dom";
-import Header from "../../components/Header";
-import { useTranslation } from "../../App";
+import Header from "@shared/components/Header";
+import { useTranslation } from "@/App";
 
 interface MainLayoutProps {
   user: any;

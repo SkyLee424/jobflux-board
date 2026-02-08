@@ -1,5 +1,6 @@
+import React from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { User } from "../../types";
+import { User } from "../shared/types";
 
 interface ProtectedRouteProps {
   user: User | null;

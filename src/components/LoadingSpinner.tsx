@@ -1,6 +1,6 @@
 import React from "react";
 import { Terminal } from "lucide-react";
-import { useTranslation } from "../../App";
+import { useTranslation } from "@/App";
 
 export const LoadingSpinner: React.FC = () => {
   const { t } = useTranslation();

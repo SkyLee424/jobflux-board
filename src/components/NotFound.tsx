@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, Home } from "lucide-react";
-import { useTranslation } from "../../App";
+import { useTranslation } from "@/App";
 
 export const NotFound: React.FC = () => {
   const { t } = useTranslation();

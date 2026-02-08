@@ -1,27 +1,37 @@
 import React, { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { User } from "../../types";
+import { User } from "../shared/types";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { AdminRoute } from "./AdminRoute";
 import MainLayout from "./MainLayout";
-import { LoadingSpinner } from "@/src/components/LoadingSpinner";
-import { ROUTES } from "@/src/constants/routes";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { ROUTES } from "@/constants/routes";
 
 // Lazy load page components
-const Landing = lazy(() => import("@/components/Landing"));
-const Auth = lazy(() => import("@/components/Auth"));
-const Dashboard = lazy(() => import("@/components/Dashboard"));
-const SetupWizard = lazy(() => import("@/components/SetupWizard"));
-const InterviewRoom = lazy(() => import("@/components/InterviewRoom"));
+const Landing = lazy(() =>
+  import("@features/auth").then((m) => ({ default: m.Landing })),
+);
+const Auth = lazy(() =>
+  import("@features/auth").then((m) => ({ default: m.Auth })),
+);
+const Dashboard = lazy(() => import("@features/profile/components/Dashboard"));
+const SetupWizard = lazy(() =>
+  import("@features/interview").then((m) => ({ default: m.SetupWizard })),
+);
+const InterviewRoom = lazy(() =>
+  import("@features/interview").then((m) => ({ default: m.InterviewRoom })),
+);
 const EvaluationDashboard = lazy(
-  () => import("@/components/EvaluationDashboard"),
+  () => import("@features/ability/components/EvaluationDashboard"),
 );
-const Profile = lazy(() => import("@/components/Profile"));
-const SessionsHistory = lazy(() => import("@/components/SessionsHistory"));
+const Profile = lazy(() => import("@features/profile/components/Profile"));
+const SessionsHistory = lazy(
+  () => import("@features/profile/components/SessionsHistory"),
+);
 const ConfigurationManagement = lazy(
-  () => import("@/components/ConfigurationManagement"),
+  () => import("@features/configuration/components/ConfigurationManagement"),
 );
-const NotFound = lazy(() => import("@/src/components/NotFound"));
+const NotFound = lazy(() => import("@/components/NotFound"));
 
 interface AppRoutesProps {
   user: User | null;
@@ -133,15 +143,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
               }
             />
 
-            <Route
-              path={ROUTES.SESSIONS}
-              element={
-                <SessionsHistory
-                  onBack={onLogoClick}
-                  onViewResult={onViewResult}
-                />
-              }
-            />
+            <Route path={ROUTES.SESSIONS} element={<SessionsHistory />} />
 
             <Route
               path="/evaluation/:id"

@@ -1,5 +1,6 @@
+import React from "react";
 import { Navigate, Outlet } from "react-router-dom";
-import { User } from "../../types";
+import { User } from "../shared/types";
 
 interface AdminRouteProps {
   user: User | null;
