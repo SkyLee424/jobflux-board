@@ -435,7 +435,7 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
       )}
 
       {/* Configuration Forms */}
-      <div className="space-y-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {renderConfigurationForm(
           1,
           t.generalModel,
