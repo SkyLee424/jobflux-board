@@ -1,125 +1,129 @@
 # JobFlux Board
 
-JobFlux Board 是一个世界级的 AI 模拟面试平台，专为开发者打造，提供实时语音交互、简历解析和深度分析功能。
+English | [简体中文](./README_zh_CN.md)
 
-## 核心特性
+---
 
-- **AI 驱动的模拟面试**: 基于 JobFlux 服务的技术面试和 HR 面试模拟
-- **实时语音交互**: 语音转文字和文字转语音功能，实现自然对话流程
-- **简历分析**: 上传并解析简历，定制化面试问题
-- **性能分析**: 五维度综合评估，包含雷达图和详细指标
-- **多语言支持**: 支持中英文双语
-- **面试类型**: 技术面试（基础/项目/综合）和 HR 面试
-- **压力模式**: 可选的高压面试模拟
-- **会话历史**: 追踪多次面试进度
+JobFlux Board is a AI-powered simulated interview platform designed specifically for developers, featuring real-time voice interaction, resume parsing, and in-depth performance analytics.
 
-## 技术栈
+## Core Features
 
-- **前端框架**: React 19.2.3 + TypeScript
-- **构建工具**: Vite 6.2.0
-- **路由**: React Router 7.13.0
-- **图表**: Recharts 3.6.0
-- **图标**: Lucide React
-- **测试**: Vitest + Testing Library
+- **AI-Powered Mock Interviews**: Technical and HR interview simulations powered by the JobFlux Service backend.
+- **Real-Time Voice Interaction**: Integrated Speech-to-Text (STT) and Text-to-Speech (TTS) capabilities for a natural conversational flow.
+- **Resume Analysis**: Upload and parse resumes to generate customized, context-aware interview questions.
+- **Performance Analytics**: Comprehensive five-dimensional evaluation, including radar charts and detailed performance metrics.
+- **Multi-language Support**: Full support for both English and Chinese.
+- **Interview Types**: Technical interviews (Foundational / Project-based / Comprehensive) and HR behavioral interviews.
+- **Stress Mode**: Optional high-pressure simulation to test performance under stress.
+- **Session History**: Track and review progress across multiple interview attempts.
 
-## 快速开始
+## Tech Stack
 
-### 前置要求
+- **Frontend Framework**: React 19.2.3 + TypeScript
+- **Build Tool**: Vite 6.2.0
+- **Routing**: React Router 7.13.0
+- **Charts**: Recharts 3.6.0
+- **Icons**: Lucide React
+- **Testing**: Vitest + Testing Library
+
+## Quick Start
+
+### Prerequisites
 
 - Node.js 18+
-- npm 或 yarn
+- npm or yarn
 
-### 本地开发
+### Local Development
 
-1. 克隆仓库并安装依赖:
+1. Clone the repository and install dependencies:
 
 ```bash
 npm install
 ```
 
-2. 启动开发服务器:
+2. Start the development server:
 
 ```bash
 npm run dev
 ```
 
-应用将在 `http://localhost:3000` 启动
+The application will be available at `http://localhost:3000`
 
-### 构建生产版本
+### Build for Production
 
 ```bash
 npm run build
 ```
 
-构建产物将输出到 `dist` 目录
+The build artifacts will be generated in the `dist` directory.
 
-### 预览生产构建
+### Preview Production Build
 
 ```bash
 npm run preview
 ```
 
-## Docker 部署
+## Docker Deployment
 
-### 构建镜像
+### Build Image
 
 ```bash
 docker build -t jobflux-board:latest .
 ```
 
-### 运行容器
+### Run Container
 
 ```bash
 docker run -p 3000:80 \
   jobflux-board:latest
 ```
 
-### 使用 Makefile
+### Using Makefile
 
 ```bash
-# 构建镜像
+# Build the image
 make build
 
-# 推送镜像到仓库
+# Push the image to a repository
 make push
 
-# 构建并推送
+# Build and push in one command
 make all
 ```
 
-## 测试
+## Testing
 
 ```bash
-# 运行测试
+# Run tests
 npm run test
 
-# 运行测试并生成覆盖率报告
+# Run tests with coverage report
 npm run test:coverage
 
-# 运行测试 UI
+# Run Vitest UI
 npm run test:ui
 
-# 单次运行测试
+# Run tests once
 npm run test:run
 ```
 
-## 项目结构
+## Project Structure
 
 ```
 src/
-├── features/          # 功能模块
-│   ├── auth/         # 用户认证
-│   ├── interview/    # 面试功能
-│   ├── profile/      # 用户资料
-│   ├── resume/       # 简历管理
-│   ├── ability/      # 能力评估
-│   └── configuration/# 系统配置
-├── shared/           # 共享资源
-│   ├── components/   # 通用组件
-│   ├── services/     # 服务层
-│   ├── contexts/     # React Context
-│   ├── types/        # 类型定义
-│   └── constants/    # 常量配置
-├── routes/           # 路由配置
-└── assets/           # 静态资源
+├── features/          # Feature-based modules
+│   ├── auth/         # Authentication logic
+│   ├── interview/    # Interview functionality
+│   ├── profile/      # User profile
+│   ├── resume/       # Resume management
+│   ├── ability/      # Ability assessment
+│   └── configuration/# System configuration
+├── shared/           # Shared resources
+│   ├── components/   # Common UI components
+│   ├── services/     # Service layer (API calls)
+│   ├── contexts/     # React Contexts
+│   ├── types/        # Type definitions
+│   └── constants/    # Constant configurations
+├── routes/           # Routing configuration
+└── assets/           # Static assets
 ```
