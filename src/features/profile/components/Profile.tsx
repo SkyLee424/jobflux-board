@@ -28,6 +28,7 @@ import {
   type ResumeData,
   type ParsedResumeContent,
 } from "@features/resume/services/resume-service";
+import { authService } from "@features/auth/services/auth-service";
 
 interface ProfileProps {
   user: UserType;
@@ -246,14 +247,29 @@ const Profile: React.FC<ProfileProps> = ({
     return sections.join("\n\n");
   };
 
-  const handleSaveInfo = (e: React.FormEvent) => {
+  const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    setError(null);
     setSaveStatus("saving");
-    setTimeout(() => {
+
+    try {
+      // Call API to update profile
+      await authService.updateProfile({
+        username: userInfo.username,
+        email: userInfo.email,
+      });
+
+      // Update local user state
       onUpdateUser({ ...user, ...userInfo });
+
       setSaveStatus("saved");
       setTimeout(() => setSaveStatus("idle"), 2000);
-    }, 800);
+    } catch (err) {
+      console.error("Failed to update profile:", err);
+      setError(err instanceof Error ? err.message : "保存失败,请重试");
+      setSaveStatus("idle");
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -473,11 +489,18 @@ const Profile: React.FC<ProfileProps> = ({
                 className="w-full bg-black dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl disabled:opacity-50"
               >
                 {saveStatus === "saving"
-                  ? "Saving..."
+                  ? t.savingConfiguration || "Saving..."
                   : saveStatus === "saved"
-                    ? "Saved!"
+                    ? t.configurationSaved || "Saved!"
                     : t.saveChanges}
               </button>
+
+              {error && (
+                <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-500/10 rounded-xl flex items-center gap-3 text-red-600 dark:text-red-400 text-xs font-medium">
+                  <AlertCircle className="w-4 h-4" />
+                  {error}
+                </div>
+              )}
             </form>
           </div>
 
