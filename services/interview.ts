@@ -24,8 +24,9 @@ export interface DimensionScore {
 export interface InterviewResult {
     status: number;
     interview_type: number;
+    interview_preference: number; // 1: 基础, 2: 实战, 3: 综合
     is_stress_test: boolean;
-    interview_jd: string;
+    interview_jd: string; // Job description field name from API
     overall_feedback: string;
     strengths: string[];
     weaknesses: string[];

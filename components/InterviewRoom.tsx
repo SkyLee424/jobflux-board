@@ -33,6 +33,13 @@ interface InterviewRoomProps {
   resumeInterviewId?: string | null;
 }
 
+interface LoadedInterviewConfig {
+  type: string; // "Technical" | "HR"
+  preference: string; // "Trivia" | "Project-based" | "Balanced"
+  isStressMode: boolean;
+  jobDescription: string;
+}
+
 type RoomState =
   | "IDLE"
   | "RECORDING"
@@ -103,6 +110,11 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     useState<SessionFinishedModal>({ show: false, countdown: 5 });
   const [isLoadingHistory, setIsLoadingHistory] =
     useState(!!effectiveInterviewId);
+  const [loadedConfig, setLoadedConfig] =
+    useState<LoadedInterviewConfig | null>(null);
+
+  // 使用加载的配置或传入的配置
+  const activeConfig = loadedConfig || config;
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -306,8 +318,25 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
         if (effectiveInterviewId) {
           setIsLoadingHistory(true);
           try {
-            // 验证 interview ID 是否有效
-            // 尝试加载聊天历史记录，如果失败说明 ID 无效
+            // 验证 interview ID 是否有效并加载面试配置
+            const interviewResult =
+              await interviewService.getInterviewResults(effectiveInterviewId);
+
+            // 将 API 返回的数据转换为 InterviewConfig 格式
+            const convertedConfig: LoadedInterviewConfig = {
+              type: interviewResult.interview_type === 1 ? "Technical" : "HR",
+              preference:
+                interviewResult.interview_preference === 1
+                  ? "Trivia"
+                  : interviewResult.interview_preference === 2
+                    ? "Project-based"
+                    : "Balanced",
+              isStressMode: interviewResult.is_stress_test,
+              jobDescription: interviewResult.interview_jd || "",
+            };
+            setLoadedConfig(convertedConfig);
+
+            // 加载聊天历史记录
             const chatHistory = await interviewService.getChatHistory(
               effectiveInterviewId,
               { page: 1, size: 100 },
@@ -619,12 +648,12 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
           <div className="hidden md:flex items-center gap-2 ml-4">
             <span className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-white/50">
-              {getInterviewTypeLabel(config.type)}
+              {getInterviewTypeLabel(activeConfig.type)}
             </span>
             <span className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-white/50">
-              {getInterviewPreferenceLabel(config.preference)}
+              {getInterviewPreferenceLabel(activeConfig.preference)}
             </span>
-            {config.isStressMode && (
+            {activeConfig.isStressMode && (
               <span className="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-400 rounded-full text-[10px] font-black uppercase tracking-widest">
                 {t.interviewStressMode}
               </span>
