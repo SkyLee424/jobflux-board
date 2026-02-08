@@ -2,8 +2,7 @@
 
 # Variables
 IMAGE_NAME ?= jobflux-board
-# IMAGE_TAG=$(shell git describe --abbrev=14 --tags )
-IMAGE_TAG=skylee-test
+IMAGE_TAG=$(shell git describe --abbrev=14 --tags )
 REGISTRY ?= docker.io
 REGISTRY_USER ?= skyleeee
 FULL_IMAGE_NAME = $(REGISTRY)/$(REGISTRY_USER)/$(IMAGE_NAME):$(IMAGE_TAG)
