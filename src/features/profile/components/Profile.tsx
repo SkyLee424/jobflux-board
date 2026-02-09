@@ -597,7 +597,7 @@ const Profile: React.FC<ProfileProps> = ({
                     {parsedContent.work_experience &&
                       parsedContent.work_experience.length > 0 && (
                         <span className="text-[8px] text-blue-500">
-                          {parsedContent.work_experience.length} 项
+                          {parsedContent.work_experience.length}
                         </span>
                       )}
                   </div>
@@ -618,7 +618,7 @@ const Profile: React.FC<ProfileProps> = ({
                     {parsedContent.projects &&
                       parsedContent.projects.length > 0 && (
                         <span className="text-[8px] text-purple-500">
-                          {parsedContent.projects.length} 项
+                          {parsedContent.projects.length}
                         </span>
                       )}
                   </div>
@@ -639,7 +639,7 @@ const Profile: React.FC<ProfileProps> = ({
                     {parsedContent.educations &&
                       parsedContent.educations.length > 0 && (
                         <span className="text-[8px] text-orange-500">
-                          {parsedContent.educations.length} 项
+                          {parsedContent.educations.length}
                         </span>
                       )}
                   </div>
@@ -720,9 +720,6 @@ const Profile: React.FC<ProfileProps> = ({
                   <div className="flex items-center justify-center gap-4 text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-gray-600 pt-4">
                     <span className="px-3 py-1 border border-gray-200 dark:border-white/5 rounded-lg">
                       PDF
-                    </span>
-                    <span className="px-3 py-1 border border-gray-200 dark:border-white/5 rounded-lg">
-                      DOCX
                     </span>
                     <span className="px-3 py-1 border border-gray-200 dark:border-white/5 rounded-lg text-gray-300 dark:text-gray-700">
                       MAX 10MB
