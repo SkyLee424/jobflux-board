@@ -34,10 +34,29 @@ JobFlux Board 是一个 AI 模拟面试平台，专为开发者打造，提供�
 1. 克隆仓库并安装依赖:
 
 ```bash
+git clone git@github.com:SkyLee424/jobflux-board.git
+cd jobflux-board
 npm install
 ```
 
-2. 启动开发服务器:
+2. 配置环境变量:
+
+在根目录创建一个 `.env.local` 文件，用于配置 jobflux-service 的 API 端点：
+
+```bash
+touch .env.local
+```
+
+并添加如下内容到 `.env.local`:
+
+```env
+# JobFlux API Configuration
+VITE_API_BASIC_SERVICE_BASE_URL=http://localhost:6657/jobflux-service
+VITE_API_COGNITIVE_SERVICE_BASE_URL=http://localhost:6658/jobflux-service
+VITE_API_TIMEOUT=30000
+```
+
+3. 启动开发服务器:
 
 ```bash
 npm run dev
@@ -46,6 +65,8 @@ npm run dev
 应用将在 `http://localhost:3000` 启动
 
 ### 构建生产版本
+
+在构建前，确保环境变量正确设置（可以通过设置 `.env.production` 或者设置 CI/CD 的环境变量）
 
 ```bash
 npm run build
@@ -70,7 +91,9 @@ docker build -t jobflux-board:latest .
 ### 运行容器
 
 ```bash
-docker run -p 3000:80 \
+docker run -d -p 3000:80 \
+  -e BASIC_SERVICE_URL=http://localhost:6657/jobflux-service \
+  -e COGNITIVE_SERVICE_URL=http://localhost:6658/jobflux-service \
   jobflux-board:latest
 ```
 
