@@ -136,6 +136,39 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
   );
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  // 清理所有媒体流的辅助函数
+  const cleanupMediaStreams = useCallback(() => {
+    // 停止语音合成
+    if (synthRef.current) synthRef.current.cancel();
+
+    // 停止 SSE 连接
+    sseClient.disconnect();
+
+    // 停止录音
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state === "recording"
+    ) {
+      mediaRecorderRef.current.stop();
+    }
+
+    // 停止相机视频流
+    if (videoRef.current && videoRef.current.srcObject) {
+      (videoRef.current.srcObject as MediaStream)
+        .getTracks()
+        .forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+
+    // 清理音频播放
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
+    setPlayingAudioId(null);
+  }, []);
+
   const startRecording = useCallback(
     async (currentId?: string) => {
       const targetId = currentId || interviewId;
@@ -279,15 +312,8 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
         (controlData: string) => {
           // 处理 control 类型消息
           if (controlData === "interview session finished") {
-            // 停止所有录音和语音
-            if (synthRef.current) synthRef.current.cancel();
-            if (
-              mediaRecorderRef.current &&
-              mediaRecorderRef.current.state === "recording"
-            ) {
-              mediaRecorderRef.current.stop();
-            }
-            sseClient.disconnect();
+            // 清理所有媒体流
+            cleanupMediaStreams();
 
             // 显示会话结束提示框
             setSessionFinishedModal({ show: true, countdown: 5 });
@@ -392,21 +418,9 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
     return () => {
       isExitingRef.current = true;
-      if (synthRef.current) synthRef.current.cancel();
-      sseClient.disconnect();
-      if (videoRef.current && videoRef.current.srcObject) {
-        (videoRef.current.srcObject as MediaStream)
-          .getTracks()
-          .forEach((track) => track.stop());
-      }
-      // 清理音频播放
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      setPlayingAudioId(null);
+      cleanupMediaStreams();
     };
-  }, [config, effectiveInterviewId, navigate]);
+  }, [config, effectiveInterviewId, navigate, cleanupMediaStreams]);
 
   useEffect(() => {
     if (interviewId && !isExitingRef.current && !isLoadingHistory) {
@@ -445,14 +459,9 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
     try {
       isExitingRef.current = true;
-      if (synthRef.current) synthRef.current.cancel();
-      sseClient.disconnect();
-      if (
-        mediaRecorderRef.current &&
-        mediaRecorderRef.current.state === "recording"
-      ) {
-        mediaRecorderRef.current.stop();
-      }
+
+      // 清理所有媒体流
+      cleanupMediaStreams();
 
       // 调用 terminate API
       await interviewService.terminateInterview(interviewId);
@@ -473,6 +482,9 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     isGeneratingResultsRef.current = true;
 
     try {
+      // 清理所有媒体流
+      cleanupMediaStreams();
+
       setState("GENERATING_RESULTS");
       const result = await interviewService.getInterviewResults(interviewId);
       // 使用 navigate 跳转到评估页面
@@ -482,7 +494,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
       isGeneratingResultsRef.current = false;
       navigate(ROUTES.DASHBOARD);
     }
-  }, [interviewId, navigate]);
+  }, [interviewId, navigate, cleanupMediaStreams]);
 
   // 检测是否为纯数字（file_id）
   const isFileId = (content: string): boolean => {
@@ -581,16 +593,8 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     return () => clearTimeout(timer);
   }, [sessionFinishedModal, handleSessionFinished]);
 
-  // 独立的音频清理 effect - 在组件卸载时清理
-  useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = "";
-        audioRef.current = null;
-      }
-    };
-  }, []);
+  // 独立的音频清理 effect - 在组件卸载时清理（已由 cleanupMediaStreams 处理）
+  // 此 effect 已不再需要，因为 cleanupMediaStreams 会处理所有清理工作
 
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] text-white flex flex-col font-sans overflow-hidden">

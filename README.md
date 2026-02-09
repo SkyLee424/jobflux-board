@@ -38,10 +38,29 @@ JobFlux Board is a AI-powered simulated interview platform designed specifically
 1. Clone the repository and install dependencies:
 
 ```bash
+git clone git@github.com:SkyLee424/jobflux-board.git
+cd jobflux-board
 npm install
 ```
 
-2. Start the development server:
+2. Configure Environment Variables:
+
+Create a `.env.local` file in the root directory and configure the JobFlux API endpoints:
+
+```bash
+touch .env.local
+```
+
+Add the following configuration to `.env.local`:
+
+```env
+# JobFlux API Configuration
+VITE_API_BASIC_SERVICE_BASE_URL=http://localhost:6657/jobflux-service
+VITE_API_COGNITIVE_SERVICE_BASE_URL=http://localhost:6658/jobflux-service
+VITE_API_TIMEOUT=30000
+```
+
+3. Start the development server:
 
 ```bash
 npm run dev
@@ -50,6 +69,8 @@ npm run dev
 The application will be available at `http://localhost:3000`
 
 ### Build for Production
+
+Before building, ensure your environment variables are correctly set (either in `.env.production` or via CI/CD environment variables).
 
 ```bash
 npm run build
@@ -74,7 +95,9 @@ docker build -t jobflux-board:latest .
 ### Run Container
 
 ```bash
-docker run -p 3000:80 \
+docker run -d -p 3000:80 \
+  -e BASIC_SERVICE_URL=http://localhost:6657/jobflux-service \
+  -e COGNITIVE_SERVICE_URL=http://localhost:6658/jobflux-service \
   jobflux-board:latest
 ```
 

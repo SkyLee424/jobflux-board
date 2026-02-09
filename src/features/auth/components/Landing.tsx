@@ -55,8 +55,8 @@ const Landing: React.FC<LandingProps> = ({ onGetStarted }) => {
 
       <footer className="h-24 flex items-center justify-center border-t border-gray-100 dark:border-white/10 bg-white dark:bg-[#0a0a0a] transition-colors">
         <p className="text-xs text-gray-400 font-medium tracking-widest uppercase">
-          © 2025 {t.title.toUpperCase()} AI INTERVIEW ENGINE. ALL RIGHTS
-          RESERVED.
+          © {new Date().getFullYear()} {t.title.toUpperCase()} AI INTERVIEW
+          ENGINE. ALL RIGHTS RESERVED.
         </p>
       </footer>
     </div>

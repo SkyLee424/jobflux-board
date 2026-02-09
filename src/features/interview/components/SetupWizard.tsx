@@ -155,7 +155,9 @@ const SetupWizard: React.FC<SetupWizardProps> = ({
                       onClick={() => updateConfig({ type: tType })}
                       className={`p-5 rounded-xl border transition-all text-xs font-bold ${config.type === tType ? "border-black bg-black text-white dark:bg-white dark:text-black dark:border-white shadow-lg scale-[1.02]" : "border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:border-blue-500/50 dark:text-white shadow-sm"}`}
                     >
-                      {tType}
+                      {tType === InterviewType.TECHNICAL
+                        ? t.interviewTypeTechnicalLabel
+                        : t.interviewTypeHRLabel}
                     </button>
                   ))}
                 </div>
@@ -166,18 +168,35 @@ const SetupWizard: React.FC<SetupWizardProps> = ({
                   {t.focusArea}
                 </label>
                 <div className="flex flex-col gap-3">
-                  {Object.values(InterviewPreference).map((pref) => (
-                    <button
-                      key={pref}
-                      onClick={() => updateConfig({ preference: pref })}
-                      className={`p-5 rounded-xl border text-left transition-all text-xs font-bold flex items-center justify-between ${config.preference === pref ? "border-black bg-black text-white dark:bg-white dark:text-black dark:border-white shadow-lg" : "border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:border-blue-500/50 dark:text-white shadow-sm"}`}
-                    >
-                      {pref}
-                      {config.preference === pref && (
-                        <ChevronRight className="w-4 h-4" />
-                      )}
-                    </button>
-                  ))}
+                  {Object.values(InterviewPreference).map((pref) => {
+                    const getPreferenceLabel = (
+                      preference: InterviewPreference,
+                    ) => {
+                      switch (preference) {
+                        case InterviewPreference.TRIVIA:
+                          return t.interviewPreferenceTrivia;
+                        case InterviewPreference.PROJECT:
+                          return t.interviewPreferenceProject;
+                        case InterviewPreference.BALANCED:
+                          return t.interviewPreferenceBalanced;
+                        default:
+                          return preference;
+                      }
+                    };
+
+                    return (
+                      <button
+                        key={pref}
+                        onClick={() => updateConfig({ preference: pref })}
+                        className={`p-5 rounded-xl border text-left transition-all text-xs font-bold flex items-center justify-between ${config.preference === pref ? "border-black bg-black text-white dark:bg-white dark:text-black dark:border-white shadow-lg" : "border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:border-blue-500/50 dark:text-white shadow-sm"}`}
+                      >
+                        {getPreferenceLabel(pref)}
+                        {config.preference === pref && (
+                          <ChevronRight className="w-4 h-4" />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
             </div>
