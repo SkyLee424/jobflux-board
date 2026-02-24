@@ -143,9 +143,9 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
       }
       if (filterPreference !== "All") {
         params.interview_preference =
-          filterPreference === "Base"
+          filterPreference === "Balanced"
             ? 1
-            : filterPreference === "Project-based"
+            : filterPreference === "Base"
               ? 2
               : 3;
       }
@@ -221,15 +221,25 @@ const SessionsHistory: React.FC<SessionsHistoryProps> = () => {
 
   // Map interview_preference number to InterviewPreference enum
   const getInterviewPreference = (preference: number): string => {
+    // switch (preference) {
+    //   case 1:
+    //     return "Balanced";
+    //   case 2:
+    //     return "Base";
+    //   case 3:
+    //     return "Project-based";
+    //   default:
+    //     return "Balanced";
+    // }
     switch (preference) {
       case 1:
-        return "Base";
+        return t.interviewPreferenceBalanced;
       case 2:
-        return "Project-based";
+        return t.interviewPreferenceTrivia;
       case 3:
-        return "Balanced";
+        return t.interviewPreferenceProject;
       default:
-        return "Balanced";
+        return t.interviewPreferenceBalanced;
     }
   };
 

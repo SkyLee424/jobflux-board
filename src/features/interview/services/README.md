@@ -26,7 +26,7 @@ import { interviewService } from "./services/interview";
 const config = {
   job_description: "资深后端开发工程师，负责微服务架构设计...",
   interview_type: 1, // 1: 技术面试, 2: HR面试
-  interview_preference: 2, // 1: 基础, 2: 实战, 3: 综合
+  interview_preference: 2, // 1: 中性, 2: 偏八股, 3: 偏项目
   is_stress_test: 0, // 0: 否, 1: 是
 };
 
@@ -133,7 +133,7 @@ try {
 interface InterviewCreateRequest {
   job_description: string; // 职位描述
   interview_type: number; // 1: Tech, 2: HR
-  interview_preference: number; // 1: 基础, 2: 实战, 3: 综合
+  interview_preference: number; // 1: 中性, 2: 偏八股, 3: 偏项目
   is_stress_test: number; // 0: 否, 1: 是
 }
 ```

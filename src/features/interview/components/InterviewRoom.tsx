@@ -402,10 +402,10 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
               type: interviewResult.interview_type === 1 ? "Technical" : "HR",
               preference:
                 interviewResult.interview_preference === 1
-                  ? "Trivia"
+                  ? "Balanced"
                   : interviewResult.interview_preference === 2
-                    ? "Project-based"
-                    : "Balanced",
+                    ? "Trivia"
+                    : "Project-based",
               isStressMode: interviewResult.is_stress_test,
               jobDescription: interviewResult.interview_jd || "",
             };
@@ -444,9 +444,9 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
             job_description: config.jobDescription,
             interview_type: config.type === "Technical" ? 1 : 2,
             interview_preference:
-              config.preference === "Trivia"
+              config.preference === "Balanced"
                 ? 1
-                : config.preference === "Project-based"
+                : config.preference === "Trivia"
                   ? 2
                   : 3,
             is_stress_test: config.isStressMode ? 1 : 0,
