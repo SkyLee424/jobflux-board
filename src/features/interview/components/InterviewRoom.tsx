@@ -196,7 +196,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
           });
           const userMsg: ChatMessage = {
             role: "user",
-            content: "[Audio Message]",
+            content: "[" + t.audioMessage + "]",
             timestamp: Date.now(),
           };
           setMessages((prev) => [...prev, userMsg]);
