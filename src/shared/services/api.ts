@@ -194,6 +194,7 @@ export class APIClient {
     constructor(baseURL: string = '/jobflux-service') {
         this.baseURL = baseURL;
         this.loadToken();
+        console.log('baseurl: ' + this.baseURL + ", token: " + this.authToken)
     }
 
     // Load token from localStorage
