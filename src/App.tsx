@@ -156,6 +156,7 @@ const AppContent: React.FC = () => {
   };
 
   const handleLogout = () => {
+    authService.logout();
     setUser(null);
     setConfig(DEFAULT_CONFIG);
     navigate("/");
