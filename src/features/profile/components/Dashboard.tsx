@@ -167,7 +167,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     loadHistory();
   }, []);
 
-  // Load ability assessment data on mount
+  // Load ability assessment data on mount (All abilities loaded at once)
   useEffect(() => {
     if (initializedMetadata.current) return;
     initializedMetadata.current = true;
@@ -185,12 +185,20 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         setDimensions(dimensionsData.dimensions || []);
         setTags(tagsData.tags || []);
 
-        // Load only the first dimension (technicalDepth, dimension_id = 1)
-        const firstDimensionId = 1;
-        const abilityData = await abilityService.getAbilities(firstDimensionId);
-        setAbilities({ [firstDimensionId]: abilityData });
+        // Load ALL abilities for radar chart upfront
+        const abilityPromises = RADAR_KEYS.map((_, index) => 
+          abilityService.getAbilities(index + 1)
+        );
+        const abilitiesResults = await Promise.all(abilityPromises);
+        
+        const newAbilities: Record<number, AbilitiesResponse> = {};
+        abilitiesResults.forEach((data, index) => {
+          newAbilities[index + 1] = data; // dimension_id is 1-based
+        });
+        setAbilities(newAbilities);
 
         // Load trends for the first dimension with default time range (7d)
+        const firstDimensionId = 1;
         const trendData = await abilityService.getAbilityTrends(
           firstDimensionId,
           "7d",
@@ -205,31 +213,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     loadMetadata();
   }, []);
 
-  // Lazy load ability data when activeMetric changes
-  useEffect(() => {
-    const dimensionIndex = RADAR_KEYS.findIndex(
-      (rk) => rk.key === activeMetric,
-    );
-    if (dimensionIndex === -1) return;
-
-    const dimensionId = dimensionIndex + 1;
-
-    const loadAbilityForDimension = async () => {
-      try {
-        const abilityData = await abilityService.getAbilities(dimensionId);
-        setAbilities((prev) => ({ ...prev, [dimensionId]: abilityData }));
-      } catch (error) {
-        console.error(
-          `Failed to load ability for dimension ${dimensionId}:`,
-          error,
-        );
-      }
-    };
-
-    loadAbilityForDimension();
-  }, [activeMetric]);
-
-  // Lazy load trends when trendMetric or timeRange changes
+  // Lazy load trends when trendMetric or timeRange changes (Kept as lazy load)
   useEffect(() => {
     const dimensionIndex = RADAR_KEYS.findIndex((rk) => rk.key === trendMetric);
     if (dimensionIndex === -1) return;
