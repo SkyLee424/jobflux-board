@@ -139,10 +139,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   );
   const [trends, setTrends] = useState<Record<number, TrendsResponse>>({});
   const [isLoadingAbilities, setIsLoadingAbilities] = useState(true);
+  const [isLoadingTrends, setIsLoadingTrends] = useState(false);
 
   const initializedHistory = useRef(false);
-  const initializedAbilities = useRef(false);
-  const initializedTrends = useRef(false);
+  const initializedMetadata = useRef(false);
 
   // Load interview history on mount
   useEffect(() => {
@@ -169,14 +169,14 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
 
   // Load ability assessment data on mount
   useEffect(() => {
-    if (initializedAbilities.current) return;
-    initializedAbilities.current = true;
+    if (initializedMetadata.current) return;
+    initializedMetadata.current = true;
 
-    const loadAbilityData = async () => {
+    const loadMetadata = async () => {
       try {
         setIsLoadingAbilities(true);
 
-        // Load dimensions and tags
+        // Load dimensions and tags (metadata only)
         const [dimensionsData, tagsData] = await Promise.all([
           abilityService.getDimensions(),
           abilityService.getTags(),
@@ -185,37 +185,77 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         setDimensions(dimensionsData.dimensions || []);
         setTags(tagsData.tags || []);
 
-        // Load abilities for all dimensions
-        const abilitiesData = await abilityService.getAllAbilities();
-        setAbilities(abilitiesData);
+        // Load only the first dimension (technicalDepth, dimension_id = 1)
+        const firstDimensionId = 1;
+        const abilityData = await abilityService.getAbilities(firstDimensionId);
+        setAbilities({ [firstDimensionId]: abilityData });
 
-        // Note: Trends will be loaded by the timeRange effect
+        // Load trends for the first dimension with default time range (7d)
+        const trendData = await abilityService.getAbilityTrends(
+          firstDimensionId,
+          "7d",
+        );
+        setTrends({ [firstDimensionId]: trendData });
       } catch (error) {
-        console.error("Failed to load ability data:", error);
+        console.error("Failed to load ability metadata:", error);
       } finally {
         setIsLoadingAbilities(false);
       }
     };
-    loadAbilityData();
+    loadMetadata();
   }, []);
 
-  // Reload trends when time range changes
+  // Lazy load ability data when activeMetric changes
   useEffect(() => {
-    // Skip the first render, let the component initialize first
-    if (!initializedTrends.current) {
-      initializedTrends.current = true;
-    }
+    const dimensionIndex = RADAR_KEYS.findIndex(
+      (rk) => rk.key === activeMetric,
+    );
+    if (dimensionIndex === -1) return;
 
-    const loadTrends = async () => {
+    const dimensionId = dimensionIndex + 1;
+
+    const loadAbilityForDimension = async () => {
       try {
-        const trendsData = await abilityService.getAllTrends(timeRange);
-        setTrends(trendsData);
+        const abilityData = await abilityService.getAbilities(dimensionId);
+        setAbilities((prev) => ({ ...prev, [dimensionId]: abilityData }));
       } catch (error) {
-        console.error("Failed to load trends:", error);
+        console.error(
+          `Failed to load ability for dimension ${dimensionId}:`,
+          error,
+        );
       }
     };
-    loadTrends();
-  }, [timeRange]);
+
+    loadAbilityForDimension();
+  }, [activeMetric]);
+
+  // Lazy load trends when trendMetric or timeRange changes
+  useEffect(() => {
+    const dimensionIndex = RADAR_KEYS.findIndex((rk) => rk.key === trendMetric);
+    if (dimensionIndex === -1) return;
+
+    const dimensionId = dimensionIndex + 1;
+
+    const loadTrendForDimension = async () => {
+      try {
+        setIsLoadingTrends(true);
+        const trendData = await abilityService.getAbilityTrends(
+          dimensionId,
+          timeRange,
+        );
+        setTrends((prev) => ({ ...prev, [dimensionId]: trendData }));
+      } catch (error) {
+        console.error(
+          `Failed to load trend for dimension ${dimensionId}:`,
+          error,
+        );
+      } finally {
+        setIsLoadingTrends(false);
+      }
+    };
+
+    loadTrendForDimension();
+  }, [trendMetric, timeRange]);
 
   // Calculate aggregate metrics from API abilities data
   const aggregate = useMemo(() => {
@@ -502,7 +542,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
             </div>
 
             <div className="h-[300px] w-full">
-              {isLoadingAbilities ? (
+              {isLoadingAbilities || isLoadingTrends ? (
                 <div className="h-full flex items-center justify-center">
                   <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
                 </div>
