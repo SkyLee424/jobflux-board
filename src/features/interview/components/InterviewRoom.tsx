@@ -341,12 +341,14 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
       }
     };
 
-    for (let attempt = 1; attempt <= retryState.maxAttempts; attempt++) {
-      setRetryState((prev) => ({
-        ...prev,
-        isRetrying: true,
-        currentAttempt: attempt,
-      }));
+    for (let attempt = 0; attempt <= retryState.maxAttempts; attempt++) {
+      if (attempt > 0) {
+        setRetryState((prev) => ({
+          ...prev,
+          isRetrying: true,
+          currentAttempt: attempt,
+        }));
+      }
 
       const success = await attemptRequest(attempt);
 
