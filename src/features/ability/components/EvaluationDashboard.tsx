@@ -190,7 +190,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
 
   // 格式化时间显示
   const formatTime = (seconds: number): string => {
-    if (isNaN(seconds)) return "0:00";
+    if (!isFinite(seconds) || isNaN(seconds) || seconds < 0) return "0:00";
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins}:${secs.toString().padStart(2, "0")}`;
@@ -561,7 +561,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
                               </div>
                             </div>
                           </div>
-                          {duration > 0 && (
+                          {isFinite(duration) && duration > 0 && (
                             <div className="space-y-1">
                               <input
                                 type="range"
