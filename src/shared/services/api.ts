@@ -91,7 +91,7 @@ export class APIErrorHandler {
                 code === ApiCode.NO_PERMISSION
                     ? getTranslation('errorNoPermission')
                     : getTranslation('errorLoginExpired'),
-                'SHOW_MESSAGE',
+                'REDIRECT_LOGIN',
                 requestId
             );
         }
