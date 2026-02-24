@@ -254,6 +254,12 @@ export const translations = {
     errorRequestFailed: "Request failed",
     errorOperationFailed: "Operation failed, please try again",
     errorMaxRetriesReached: "Maximum retry attempts reached. Please try again later.",
+    // API Retry Messages
+    apiRetryAttempt: "Request failed, retrying... (Attempt {current}/{max})",
+    apiRetryFailed: "Multiple retries failed",
+    apiRetryFailedMessage: "The system failed to respond after multiple attempts. You can:",
+    apiRetryContinue: "Continue Retrying",
+    apiRetryBackHome: "Return to Dashboard",
     // Form validation errors
     errorUsernameRequired: "Username is required",
     errorUsernameMinLength: "Username must be at least 3 characters",
@@ -516,6 +522,12 @@ export const translations = {
     errorRequestFailed: "请求执行失败",
     errorOperationFailed: "操作失败，请重试",
     errorMaxRetriesReached: "操作失败次数过多，请稍后重试",
+    // API Retry Messages
+    apiRetryAttempt: "请求失败，正在重试... (第 {current}/{max} 次)",
+    apiRetryFailed: "多次重试均失败",
+    apiRetryFailedMessage: "系统在多次尝试后仍未能正常响应，您可以：",
+    apiRetryContinue: "继续重试",
+    apiRetryBackHome: "返回主页",
     // Form validation errors
     errorUsernameRequired: "用户名不能为空",
     errorUsernameMinLength: "用户名至少需要3个字符",

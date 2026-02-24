@@ -52,6 +52,13 @@ interface SessionFinishedModal {
   countdown: number;
 }
 
+interface RetryState {
+  isRetrying: boolean;
+  currentAttempt: number;
+  maxAttempts: number;
+  showFailureModal: boolean;
+}
+
 const InterviewRoom: React.FC<InterviewRoomProps> = ({
   config,
   onFinish,
@@ -112,6 +119,12 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     useState(!!effectiveInterviewId);
   const [loadedConfig, setLoadedConfig] =
     useState<LoadedInterviewConfig | null>(null);
+  const [retryState, setRetryState] = useState<RetryState>({
+    isRetrying: false,
+    currentAttempt: 0,
+    maxAttempts: 3,
+    showFailureModal: false,
+  });
 
   // 使用加载的配置或传入的配置
   const activeConfig = loadedConfig || config;
@@ -123,6 +136,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
   const transcriptScrollRef = useRef<HTMLDivElement>(null);
   const isExitingRef = useRef(false);
   const isGeneratingResultsRef = useRef(false);
+  const lastUploadedFileIdRef = useRef<string | null>(null); // 保存最后上传的音频文件ID
 
   const synthRef = useRef<SpeechSynthesis>(window.speechSynthesis);
   const initialized = useRef(false);
@@ -259,71 +273,104 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
     setInterviewerText("");
     if (synthRef.current) synthRef.current.cancel();
 
-    try {
-      const token = basicServiceAPIClient.getToken();
-      if (!token) throw new Error("No authentication token available");
+    // 保存文件ID以便重试时使用
+    lastUploadedFileIdRef.current = fileId;
 
-      let fullText = "";
-      let sentenceBuffer = "";
-      const sentenceRegex = /[.?!。？！\n]/;
+    const attemptRequest = async (attemptNumber: number): Promise<boolean> => {
+      try {
+        const token = basicServiceAPIClient.getToken();
+        if (!token) throw new Error("No authentication token available");
 
-      await sseClient.startInterviewChat(
-        currentId,
-        fileId,
-        token,
-        (data: string) => {
-          if (state !== "SPEAKING") setState("SPEAKING");
-          fullText += data;
-          sentenceBuffer += data;
-          setInterviewerText(fullText);
+        let fullText = "";
+        let sentenceBuffer = "";
+        const sentenceRegex = /[.?!。？！\n]/;
 
-          if (sentenceRegex.test(sentenceBuffer)) {
-            const parts = sentenceBuffer.split(/([.?!。？！\n])/);
-            let remainder = "";
-            for (let i = 0; i < parts.length; i += 2) {
-              const sentence = parts[i];
-              const delimiter = parts[i + 1] || "";
-              if (delimiter) {
-                const complete = (sentence + delimiter).trim();
-                if (complete) speakSentence(complete);
-              } else {
-                remainder = sentence;
+        await sseClient.startInterviewChat(
+          currentId,
+          fileId,
+          token,
+          (data: string) => {
+            if (state !== "SPEAKING") setState("SPEAKING");
+            fullText += data;
+            sentenceBuffer += data;
+            setInterviewerText(fullText);
+
+            if (sentenceRegex.test(sentenceBuffer)) {
+              const parts = sentenceBuffer.split(/([.?!。？！\n])/);
+              let remainder = "";
+              for (let i = 0; i < parts.length; i += 2) {
+                const sentence = parts[i];
+                const delimiter = parts[i + 1] || "";
+                if (delimiter) {
+                  const complete = (sentence + delimiter).trim();
+                  if (complete) speakSentence(complete);
+                } else {
+                  remainder = sentence;
+                }
               }
+              sentenceBuffer = remainder;
             }
-            sentenceBuffer = remainder;
-          }
-        },
-        () => {
-          if (sentenceBuffer.trim()) speakSentence(sentenceBuffer);
-          const assistantMessage: ChatMessage = {
-            role: "assistant",
-            content: fullText,
-            timestamp: Date.now(),
-          };
-          setMessages((prev) => [...prev, assistantMessage]);
-          if (!synthRef.current.speaking && !isExitingRef.current) {
-            startRecording();
-          }
-        },
-        (error: Error) => {
-          console.error("SSE Error:", error);
-          setState("IDLE");
-        },
-        (controlData: string) => {
-          // 处理 control 类型消息
-          if (controlData === "interview session finished") {
-            // 清理所有媒体流
-            cleanupMediaStreams();
+          },
+          () => {
+            if (sentenceBuffer.trim()) speakSentence(sentenceBuffer);
+            const assistantMessage: ChatMessage = {
+              role: "assistant",
+              content: fullText,
+              timestamp: Date.now(),
+            };
+            setMessages((prev) => [...prev, assistantMessage]);
+            if (!synthRef.current.speaking && !isExitingRef.current) {
+              startRecording();
+            }
+          },
+          (error: Error) => {
+            console.error("SSE Error:", error);
+            throw error;
+          },
+          (controlData: string) => {
+            if (controlData === "interview session finished") {
+              cleanupMediaStreams();
+              setSessionFinishedModal({ show: true, countdown: 5 });
+            }
+          },
+        );
+        return true;
+      } catch (err) {
+        console.error(`AI Response Error (Attempt ${attemptNumber}):`, err);
+        return false;
+      }
+    };
 
-            // 显示会话结束提示框
-            setSessionFinishedModal({ show: true, countdown: 5 });
-          }
-        },
-      );
-    } catch (err) {
-      console.error("AI Response Error:", err);
-      setState("IDLE");
+    for (let attempt = 1; attempt <= retryState.maxAttempts; attempt++) {
+      setRetryState((prev) => ({
+        ...prev,
+        isRetrying: true,
+        currentAttempt: attempt,
+      }));
+
+      const success = await attemptRequest(attempt);
+
+      if (success) {
+        setRetryState({
+          isRetrying: false,
+          currentAttempt: 0,
+          maxAttempts: 3,
+          showFailureModal: false,
+        });
+        return;
+      }
+
+      if (attempt < retryState.maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
     }
+
+    setRetryState((prev) => ({
+      ...prev,
+      isRetrying: false,
+      showFailureModal: true,
+    }));
+    setState("IDLE");
   };
 
   useEffect(() => {
@@ -630,6 +677,80 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                   className="w-full px-8 py-4 bg-white hover:bg-white/90 text-black font-black text-xs uppercase tracking-[0.2em] rounded-xl transition-all shadow-lg active:scale-95"
                 >
                   {t.interviewGoNow}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 重试提示消息 */}
+      {retryState.isRetrying && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="bg-yellow-500/10 border-2 border-yellow-500/30 rounded-2xl px-6 py-4 backdrop-blur-xl shadow-2xl flex items-center gap-4">
+            <Loader2 className="w-5 h-5 text-yellow-400 animate-spin" />
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-black text-yellow-100 tracking-tight">
+                {t.apiRetryAttempt
+                  .replace("{current}", retryState.currentAttempt.toString())
+                  .replace("{max}", retryState.maxAttempts.toString())}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 重试失败模态框 */}
+      {retryState.showFailureModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xl z-[100] flex items-center justify-center animate-in fade-in duration-300">
+          <div className="bg-[#0a0a0a] border-2 border-red-500/30 rounded-2xl p-12 max-w-xl w-full mx-4 shadow-2xl animate-in zoom-in duration-300">
+            <div className="flex flex-col items-center gap-8">
+              {/* Icon */}
+              <div className="w-20 h-20 rounded-full bg-red-500/10 flex items-center justify-center border-2 border-red-500/30">
+                <AlertCircle className="w-10 h-10 text-red-400" />
+              </div>
+
+              {/* Content */}
+              <div className="text-center space-y-4">
+                <h3 className="text-2xl font-black text-white tracking-tight">
+                  {t.apiRetryFailed}
+                </h3>
+                <p className="text-white/50 text-sm font-medium">
+                  {t.apiRetryFailedMessage}
+                </p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="w-full flex flex-col gap-3">
+                <button
+                  onClick={async () => {
+                    setRetryState({
+                      isRetrying: false,
+                      currentAttempt: 0,
+                      maxAttempts: 3,
+                      showFailureModal: false,
+                    });
+                    // 复用之前上传的音频文件ID进行重试
+                    if (interviewId && lastUploadedFileIdRef.current) {
+                      await processAIResponse(
+                        lastUploadedFileIdRef.current,
+                        interviewId,
+                      );
+                    }
+                  }}
+                  className="w-full px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-[0.2em] rounded-xl transition-all shadow-lg active:scale-95"
+                >
+                  {t.apiRetryContinue}
+                </button>
+                <button
+                  onClick={() => {
+                    navigate(ROUTES.DASHBOARD);
+                  }}
+                  className="w-full px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-black text-xs uppercase tracking-[0.2em] rounded-xl transition-all border border-white/10 active:scale-95"
+                >
+                  <div className="flex flex-col items-center gap-1">
+                    <span>{t.apiRetryBackHome}</span>
+                  </div>
                 </button>
               </div>
             </div>
