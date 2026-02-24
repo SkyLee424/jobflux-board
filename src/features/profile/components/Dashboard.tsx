@@ -5,6 +5,7 @@ import {
   RadarChart,
   PolarGrid,
   PolarAngleAxis,
+  PolarRadiusAxis,
   ResponsiveContainer,
   AreaChart,
   Area,
@@ -476,6 +477,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                         );
                       }}
                     />
+
+                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
+
                     <Radar
                       name="Sub-Metric"
                       dataKey="A"

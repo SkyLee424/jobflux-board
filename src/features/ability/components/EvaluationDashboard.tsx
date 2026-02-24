@@ -5,6 +5,7 @@ import {
   RadarChart,
   PolarGrid,
   PolarAngleAxis,
+  PolarRadiusAxis,
   ResponsiveContainer,
 } from "recharts";
 import { EvaluationMetrics } from "@shared/types";
@@ -318,6 +319,7 @@ const EvaluationDashboard: React.FC<EvaluationDashboardProps> = ({
                   dataKey="subject"
                   tick={{ fill: "#94a3b8", fontSize: 12, fontWeight: 500 }}
                 />
+                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
                 <Radar
                   name="Score"
                   dataKey="A"
