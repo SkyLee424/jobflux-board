@@ -427,24 +427,39 @@ export class SSEClient {
     ): void {
         const lines = part.split('\n');
         let eventName = '';
-        let dataContent = '';
+        let dataLines: string[] = []; // 1. 使用数组收集所有 data 行
 
         for (let line of lines) {
-            line = line.trim();
+            // 兼容可能存在的 \r (如果后端是 \r\n 换行)
+            if (line.endsWith('\r')) {
+                line = line.slice(0, -1);
+            }
+
             if (line.startsWith('event:')) {
                 eventName = line.substring(6).trim();
             } else if (line.startsWith('data:')) {
-                dataContent = line.substring(5).trim();
+                // 2. SSE 规范：截取 data: 后面的内容
+                let content = line.substring(5);
+                // 如果紧跟了一个空格，则忽略这一个空格
+                if (content.startsWith(' ')) {
+                    content = content.substring(1);
+                }
+                dataLines.push(content); // 追加到数组中，而不是覆盖
             }
         }
 
+        // 3. 如果没有 data，直接返回
+        if (dataLines.length === 0) return;
+
+        // 4. SSE 规范：多个 data 行使用换行符 \n 拼接
+        const dataContent = dataLines.join('\n');
+
         if (eventName === 'chunk' && dataContent) {
-            // 去除 data 可能包含的引号（取决于后端序列化方式）
-            const cleanContent = dataContent.replace(/^"(.*)"$/, '$1');
+            // 5. 修复正则：使用 [\s\S]* 替代 .* 以匹配包含换行符的多行字符串
+            const cleanContent = dataContent.replace(/^"([\s\S]*)"$/, '$1');
             onMessage(cleanContent);
         } else if (eventName === 'control' && dataContent && onControl) {
-            // 处理 control 类型消息
-            const cleanContent = dataContent.replace(/^"(.*)"$/, '$1');
+            const cleanContent = dataContent.replace(/^"([\s\S]*)"$/, '$1');
             onControl(cleanContent);
         }
     }
