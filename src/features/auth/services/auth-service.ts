@@ -1,5 +1,5 @@
 // Authentication Service for jobflux-service integration
-import { basicServiceAPIClient } from '@shared/services/api';
+import { basicServiceAPIClient, cognitiveServiceAPIClient } from '@shared/services/api';
 import { BaseService } from '@shared/services/base-service';
 import { ErrorManager } from '@shared/services/error-handling';
 
@@ -57,6 +57,7 @@ export class AuthService extends BaseService {
         // Store token after successful registration
         this.storeToken(response.access_token);
         basicServiceAPIClient.setToken(response.access_token);
+        cognitiveServiceAPIClient.setToken(response.access_token);
 
         return response;
     }
@@ -75,6 +76,7 @@ export class AuthService extends BaseService {
         // Store token after successful login
         this.storeToken(response.access_token);
         basicServiceAPIClient.setToken(response.access_token);
+        cognitiveServiceAPIClient.setToken(response.access_token);
 
         return response;
     }
@@ -118,6 +120,7 @@ export class AuthService extends BaseService {
         this.clearToken();
         this.clearUser();
         basicServiceAPIClient.setToken(null);
+        cognitiveServiceAPIClient.setToken(null);
     }
 
     /**
@@ -213,6 +216,7 @@ export class AuthService extends BaseService {
         const token = this.getToken();
         if (token) {
             basicServiceAPIClient.setToken(token);
+            cognitiveServiceAPIClient.setToken(token);
         }
     }
 }

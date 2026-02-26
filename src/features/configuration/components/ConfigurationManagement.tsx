@@ -64,6 +64,14 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
     { value: 4, label: "Ollama" },
   ];
 
+  // Default base URLs for each provider
+  const defaultBaseUrls: { [key: number]: string } = {
+    1: "https://generativelanguage.googleapis.com",
+    2: "https://api.openai.com/v1",
+    3: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    4: "http://localhost:11434",
+  };
+
   const initialized = useRef(false);
 
   useEffect(() => {
@@ -72,7 +80,7 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
     loadConfigurations();
   }, []);
 
-  const loadConfigurations = async () => {
+  const loadConfigurations = async (preserveUnsaved = false) => {
     try {
       setIsLoading(true);
       setError(null);
@@ -90,14 +98,19 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
           base_url: config.base_url,
           api_key: config.api_key,
         };
-        newFormData[config.type] = configData;
+        // Only update if not preserving unsaved changes, or if there are no unsaved changes for this type
+        if (!preserveUnsaved || !hasUnsavedChanges[config.type]) {
+          newFormData[config.type] = configData;
+        }
         newOriginalConfigs[config.type] = { ...configData };
       });
       setFormData(newFormData);
       setOriginalConfigs(newOriginalConfigs);
 
-      // Reset unsaved changes state
-      setHasUnsavedChanges({});
+      // Reset unsaved changes state only if not preserving
+      if (!preserveUnsaved) {
+        setHasUnsavedChanges({});
+      }
     } catch (err) {
       console.error("Failed to load configurations:", err);
       setError(err instanceof Error ? err.message : t.loadingConfiguration);
@@ -121,11 +134,21 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
     field: keyof LLMConfigurationRequest,
     value: string | number,
   ) => {
+    const updates: Partial<LLMConfigurationRequest> = { [field]: value };
+
+    // When provider changes, auto-fill base_url if it's empty
+    if (field === "provider" && typeof value === "number") {
+      const currentBaseUrl = formData[type].base_url;
+      if (!currentBaseUrl || currentBaseUrl === "") {
+        updates.base_url = defaultBaseUrls[value] || "";
+      }
+    }
+
     setFormData((prev) => ({
       ...prev,
       [type]: {
         ...prev[type],
-        [field]: value,
+        ...updates,
       },
     }));
 
@@ -158,7 +181,12 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
       setSuccess(null);
 
       const config = formData[type];
-      await configurationService.updateLLMConfiguration(config);
+      // Use default base_url if not provided
+      const configToSave = {
+        ...config,
+        base_url: config.base_url || defaultBaseUrls[config.provider] || "",
+      };
+      await configurationService.updateLLMConfiguration(configToSave);
 
       setSuccess(t.configurationSaved);
       setTimeout(() => setSuccess(null), 3000);
@@ -175,8 +203,8 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
         [type]: false,
       }));
 
-      // Reload configurations to get updated data
-      await loadConfigurations();
+      // Reload configurations to get updated data, but preserve unsaved changes in other forms
+      await loadConfigurations(true);
     } catch (err) {
       console.error("Failed to save configuration:", err);
       setError(err instanceof Error ? err.message : t.configurationError);
@@ -297,7 +325,7 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
               onChange={(e) =>
                 handleInputChange(type, "base_url", e.target.value)
               }
-              placeholder="https://api.openai.com/v1"
+              placeholder={`default: ${defaultBaseUrls[config.provider] || "https://api.openai.com/v1"}`}
               className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 focus:border-blue-500 outline-none text-sm dark:text-white transition-all shadow-sm"
             />
           </div>
@@ -355,9 +383,7 @@ const ConfigurationManagement: React.FC<ConfigurationManagementProps> = () => {
           <div className="pt-4">
             <button
               onClick={() => handleSaveConfiguration(type)}
-              disabled={
-                isSaving || !config.model || !config.base_url || !config.api_key
-              }
+              disabled={isSaving || !config.model || !config.api_key}
               className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xl ${
                 hasChanges
                   ? "bg-orange-500 hover:bg-orange-600 text-white hover:scale-[1.02] active:scale-[0.98]"

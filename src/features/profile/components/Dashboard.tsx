@@ -5,6 +5,7 @@ import {
   RadarChart,
   PolarGrid,
   PolarAngleAxis,
+  PolarRadiusAxis,
   ResponsiveContainer,
   AreaChart,
   Area,
@@ -139,10 +140,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   );
   const [trends, setTrends] = useState<Record<number, TrendsResponse>>({});
   const [isLoadingAbilities, setIsLoadingAbilities] = useState(true);
+  const [isLoadingTrends, setIsLoadingTrends] = useState(false);
 
   const initializedHistory = useRef(false);
-  const initializedAbilities = useRef(false);
-  const initializedTrends = useRef(false);
+  const initializedMetadata = useRef(false);
 
   // Load interview history on mount
   useEffect(() => {
@@ -167,16 +168,16 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     loadHistory();
   }, []);
 
-  // Load ability assessment data on mount
+  // Load ability assessment data on mount (All abilities loaded at once)
   useEffect(() => {
-    if (initializedAbilities.current) return;
-    initializedAbilities.current = true;
+    if (initializedMetadata.current) return;
+    initializedMetadata.current = true;
 
-    const loadAbilityData = async () => {
+    const loadMetadata = async () => {
       try {
         setIsLoadingAbilities(true);
 
-        // Load dimensions and tags
+        // Load dimensions and tags (metadata only)
         const [dimensionsData, tagsData] = await Promise.all([
           abilityService.getDimensions(),
           abilityService.getTags(),
@@ -185,37 +186,61 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         setDimensions(dimensionsData.dimensions || []);
         setTags(tagsData.tags || []);
 
-        // Load abilities for all dimensions
-        const abilitiesData = await abilityService.getAllAbilities();
-        setAbilities(abilitiesData);
+        // Load ALL abilities for radar chart upfront
+        const abilityPromises = RADAR_KEYS.map((_, index) => 
+          abilityService.getAbilities(index + 1)
+        );
+        const abilitiesResults = await Promise.all(abilityPromises);
+        
+        const newAbilities: Record<number, AbilitiesResponse> = {};
+        abilitiesResults.forEach((data, index) => {
+          newAbilities[index + 1] = data; // dimension_id is 1-based
+        });
+        setAbilities(newAbilities);
 
-        // Note: Trends will be loaded by the timeRange effect
+        // Load trends for the first dimension with default time range (7d)
+        const firstDimensionId = 1;
+        const trendData = await abilityService.getAbilityTrends(
+          firstDimensionId,
+          "7d",
+        );
+        setTrends({ [firstDimensionId]: trendData });
       } catch (error) {
-        console.error("Failed to load ability data:", error);
+        console.error("Failed to load ability metadata:", error);
       } finally {
         setIsLoadingAbilities(false);
       }
     };
-    loadAbilityData();
+    loadMetadata();
   }, []);
 
-  // Reload trends when time range changes
+  // Lazy load trends when trendMetric or timeRange changes (Kept as lazy load)
   useEffect(() => {
-    // Skip the first render, let the component initialize first
-    if (!initializedTrends.current) {
-      initializedTrends.current = true;
-    }
+    const dimensionIndex = RADAR_KEYS.findIndex((rk) => rk.key === trendMetric);
+    if (dimensionIndex === -1) return;
 
-    const loadTrends = async () => {
+    const dimensionId = dimensionIndex + 1;
+
+    const loadTrendForDimension = async () => {
       try {
-        const trendsData = await abilityService.getAllTrends(timeRange);
-        setTrends(trendsData);
+        setIsLoadingTrends(true);
+        const trendData = await abilityService.getAbilityTrends(
+          dimensionId,
+          timeRange,
+        );
+        setTrends((prev) => ({ ...prev, [dimensionId]: trendData }));
       } catch (error) {
-        console.error("Failed to load trends:", error);
+        console.error(
+          `Failed to load trend for dimension ${dimensionId}:`,
+          error,
+        );
+      } finally {
+        setIsLoadingTrends(false);
       }
     };
-    loadTrends();
-  }, [timeRange]);
+
+    loadTrendForDimension();
+  }, [trendMetric, timeRange]);
 
   // Calculate aggregate metrics from API abilities data
   const aggregate = useMemo(() => {
@@ -452,6 +477,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                         );
                       }}
                     />
+
+                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
+
                     <Radar
                       name="Sub-Metric"
                       dataKey="A"
@@ -502,7 +530,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
             </div>
 
             <div className="h-[300px] w-full">
-              {isLoadingAbilities ? (
+              {isLoadingAbilities || isLoadingTrends ? (
                 <div className="h-full flex items-center justify-center">
                   <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
                 </div>

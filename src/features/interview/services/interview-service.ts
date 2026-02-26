@@ -7,7 +7,7 @@ import { ErrorManager } from '../../../shared/services/error-handling';
 export interface InterviewCreateRequest {
     job_description: string;
     interview_type: number; // 1: Tech, 2: HR
-    interview_preference: number; // 1: 基础, 2: 实战, 3: 综合
+    interview_preference: number; // 1: 中性, 2: 偏八股, 3: 偏项目
     is_stress_test: number; // 0: 否, 1: 是
 }
 
@@ -24,7 +24,7 @@ export interface DimensionScore {
 export interface InterviewResult {
     status: number;
     interview_type: number;
-    interview_preference: number; // 1: 基础, 2: 实战, 3: 综合
+    interview_preference: number; // 1: 中性, 2: 偏八股, 3: 偏项目
     is_stress_test: boolean;
     interview_jd: string; // Job description field name from API
     overall_feedback: string;
@@ -54,7 +54,7 @@ export interface PaginationParams {
     page: number;
     size: number;
     interview_type?: number; // 1: Tech, 2: HR
-    interview_preference?: number; // 1: 基础, 2: 实战, 3: 综合
+    interview_preference?: number; // 1: 中性, 2: 偏八股, 3: 偏项目
     is_stress_test?: boolean;
 }
 
