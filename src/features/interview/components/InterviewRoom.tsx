@@ -646,11 +646,11 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
   // 此 effect 已不再需要，因为 cleanupMediaStreams 会处理所有清理工作
 
   return (
-    <div className="fixed inset-0 bg-[#0a0a0a] text-white flex flex-col font-sans overflow-hidden">
+    <div className="fixed inset-0 bg-gray-50 dark:bg-[#0a0a0a] text-gray-900 dark:text-white flex flex-col font-sans overflow-hidden">
       {/* 会话结束提示框 */}
       {sessionFinishedModal.show && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xl z-[100] flex items-center justify-center animate-in fade-in duration-300">
-          <div className="bg-[#0a0a0a] border-2 border-white/20 rounded-2xl p-12 max-w-xl w-full mx-4 shadow-2xl animate-in zoom-in duration-300">
+          <div className="bg-white dark:bg-[#0a0a0a] border-2 border-gray-200 dark:border-white/20 rounded-2xl p-12 max-w-xl w-full mx-4 shadow-2xl animate-in zoom-in duration-300">
             <div className="flex flex-col items-center gap-8">
               {/* Icon */}
               <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center border-2 border-green-500/30">
@@ -659,10 +659,10 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
               {/* Content */}
               <div className="text-center space-y-4">
-                <h3 className="text-2xl font-black text-white tracking-tight">
+                <h3 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">
                   {t.interviewSessionFinished}
                 </h3>
-                <p className="text-white/50 text-sm font-medium">
+                <p className="text-gray-500 dark:text-white/50 text-sm font-medium">
                   {sessionFinishedModal.countdown > 0
                     ? t.interviewRedirectCountdown.replace(
                         "{seconds}",
@@ -676,7 +676,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
               <div className="w-full">
                 <button
                   onClick={handleSessionFinished}
-                  className="w-full px-8 py-4 bg-white hover:bg-white/90 text-black font-black text-xs uppercase tracking-[0.2em] rounded-xl transition-all shadow-lg active:scale-95"
+                  className="w-full px-8 py-4 bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-white/90 text-white dark:text-black font-black text-xs uppercase tracking-[0.2em] rounded-xl transition-all shadow-lg active:scale-95"
                 >
                   {t.interviewGoNow}
                 </button>
@@ -705,7 +705,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
       {/* 重试失败模态框 */}
       {retryState.showFailureModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xl z-[100] flex items-center justify-center animate-in fade-in duration-300">
-          <div className="bg-[#0a0a0a] border-2 border-red-500/30 rounded-2xl p-12 max-w-xl w-full mx-4 shadow-2xl animate-in zoom-in duration-300">
+          <div className="bg-white dark:bg-[#0a0a0a] border-2 border-red-500/30 rounded-2xl p-12 max-w-xl w-full mx-4 shadow-2xl animate-in zoom-in duration-300">
             <div className="flex flex-col items-center gap-8">
               {/* Icon */}
               <div className="w-20 h-20 rounded-full bg-red-500/10 flex items-center justify-center border-2 border-red-500/30">
@@ -714,10 +714,10 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
               {/* Content */}
               <div className="text-center space-y-4">
-                <h3 className="text-2xl font-black text-white tracking-tight">
+                <h3 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">
                   {t.apiRetryFailed}
                 </h3>
-                <p className="text-white/50 text-sm font-medium">
+                <p className="text-gray-500 dark:text-white/50 text-sm font-medium">
                   {t.apiRetryFailedMessage}
                 </p>
               </div>
@@ -748,7 +748,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                   onClick={() => {
                     navigate(ROUTES.DASHBOARD);
                   }}
-                  className="w-full px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-black text-xs uppercase tracking-[0.2em] rounded-xl transition-all border border-white/10 active:scale-95"
+                  className="w-full px-8 py-4 bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 text-gray-900 dark:text-white font-black text-xs uppercase tracking-[0.2em] rounded-xl transition-all border border-gray-200 dark:border-white/10 active:scale-95"
                 >
                   <div className="flex flex-col items-center gap-1">
                     <span>{t.apiRetryBackHome}</span>
@@ -761,23 +761,23 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
       )}
 
       {/* Header - 移除了右上角的退出按钮 */}
-      <div className="h-16 border-b border-white/10 flex items-center justify-between px-6 bg-[#0a0a0a] z-50 shadow-lg">
+      <div className="h-16 border-b border-gray-200 dark:border-white/10 flex items-center justify-between px-6 bg-white dark:bg-[#0a0a0a] z-50 shadow-lg">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-lg">
-              <Terminal className="w-5 h-5 text-black" />
+            <div className="w-10 h-10 bg-gray-900 dark:bg-white rounded-xl flex items-center justify-center shadow-lg">
+              <Terminal className="w-5 h-5 text-white dark:text-black" />
             </div>
-            <span className="text-xl font-black tracking-tighter text-white">
+            <span className="text-xl font-black tracking-tighter text-gray-900 dark:text-white">
               {t.title}
               <span className="text-blue-600">.</span>
             </span>
           </div>
 
           <div className="hidden md:flex items-center gap-2 ml-4">
-            <span className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-white/50">
+            <span className="px-3 py-1 bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-gray-600 dark:text-white/50">
               {getInterviewTypeLabel(activeConfig.type)}
             </span>
-            <span className="px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-white/50">
+            <span className="px-3 py-1 bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-full text-[10px] font-black uppercase tracking-widest text-gray-600 dark:text-white/50">
               {getInterviewPreferenceLabel(activeConfig.preference)}
             </span>
             {activeConfig.isStressMode && (
@@ -787,11 +787,11 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-full border border-white/10 ml-4">
+          <div className="flex items-center gap-2 px-3 py-1 bg-gray-100 dark:bg-white/5 rounded-full border border-gray-200 dark:border-white/10 ml-4">
             <div
-              className={`w-2 h-2 rounded-full ${state !== "IDLE" ? "bg-blue-500 animate-pulse" : "bg-gray-500"}`}
+              className={`w-2 h-2 rounded-full ${state !== "IDLE" ? "bg-blue-500 animate-pulse" : "bg-gray-400 dark:bg-gray-500"}`}
             ></div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-gray-600 dark:text-white/60">
               {isLoadingHistory
                 ? t.interviewLoadingHistory
                 : getRoomStateLabel(state)}
@@ -803,8 +803,8 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
       <div className="flex-1 flex overflow-hidden relative">
         <div className="flex-1 flex flex-col p-6 gap-6 relative">
-          <div className="flex-1 bg-white/5 rounded-[3rem] border border-white/10 flex flex-col items-center justify-center relative overflow-hidden shadow-inner">
-            <div className="absolute top-10 left-10 w-56 aspect-video bg-black rounded-[2rem] overflow-hidden border border-white/20 shadow-2xl z-30 transform hover:scale-105 transition-transform duration-500">
+          <div className="flex-1 bg-gray-100 dark:bg-white/5 rounded-[3rem] border border-gray-200 dark:border-white/10 flex flex-col items-center justify-center relative overflow-hidden shadow-inner">
+            <div className="absolute top-10 left-10 w-56 aspect-video bg-black rounded-[2rem] overflow-hidden border border-gray-300 dark:border-white/20 shadow-2xl z-30 transform hover:scale-105 transition-transform duration-500">
               <video
                 ref={videoRef}
                 autoPlay
@@ -832,23 +832,23 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                   className={`w-36 h-36 rounded-full flex items-center justify-center transition-all shadow-2xl relative border-4 ${
                     state === "RECORDING"
                       ? "bg-red-500 border-red-400 scale-110 cursor-pointer shadow-red-500/40"
-                      : "bg-white/5 border-white/10 cursor-not-allowed opacity-50"
+                      : "bg-gray-200 dark:bg-white/5 border-gray-300 dark:border-white/10 cursor-not-allowed opacity-50"
                   }`}
                 >
                   {state === "THINKING" || state === "GENERATING_RESULTS" ? (
-                    <Loader2 className="w-14 h-14 animate-spin text-white/40" />
+                    <Loader2 className="w-14 h-14 animate-spin text-gray-400 dark:text-white/40" />
                   ) : state === "RECORDING" ? (
                     <StopCircle className="w-16 h-16 text-white" />
                   ) : state === "SPEAKING" ? (
-                    <Volume2 className="w-16 h-16 text-white animate-pulse" />
+                    <Volume2 className="w-16 h-16 text-gray-900 dark:text-white animate-pulse" />
                   ) : (
-                    <Mic className="w-16 h-16 text-white/20" />
+                    <Mic className="w-16 h-16 text-gray-300 dark:text-white/20" />
                   )}
                 </button>
               </div>
 
               <div className="text-center w-full">
-                <h2 className="text-3xl font-light tracking-tight text-white/90">
+                <h2 className="text-3xl font-light tracking-tight text-gray-900 dark:text-white/90">
                   {state === "RECORDING"
                     ? t.stopTalking
                     : state === "THINKING"
@@ -859,7 +859,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                           ? t.evaluating
                           : t.initializing}
                 </h2>
-                <p className="text-white/30 text-sm mt-2 font-medium">
+                <p className="text-gray-500 dark:text-white/30 text-sm mt-2 font-medium">
                   {state === "RECORDING"
                     ? t.stopTalking
                     : state === "SPEAKING"
@@ -870,18 +870,18 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
             </div>
 
             <div className="absolute bottom-16 left-1/2 -translate-x-1/2 w-full max-w-4xl px-8 z-20 pointer-events-none flex flex-col items-center">
-              <div className="bg-black/60 backdrop-blur-3xl border border-white/5 py-10 px-12 rounded-[3.5rem] shadow-2xl transition-all duration-700 w-full transform animate-in fade-in slide-in-from-bottom-4 h-[180px] overflow-hidden">
+              <div className="bg-white/80 dark:bg-black/60 backdrop-blur-3xl border border-gray-200 dark:border-white/5 py-10 px-12 rounded-[3.5rem] shadow-2xl transition-all duration-700 w-full transform animate-in fade-in slide-in-from-bottom-4 h-[180px] overflow-hidden">
                 <div
                   ref={dialogScrollRef}
                   className="w-full h-full overflow-hidden text-center flex flex-col scroll-smooth"
                 >
                   <div className="mt-auto">
                     {interviewerText ? (
-                      <p className="text-xl md:text-3xl text-white/95 leading-snug font-light italic tracking-tight py-2">
+                      <p className="text-xl md:text-3xl text-gray-900 dark:text-white/95 leading-snug font-light italic tracking-tight py-2">
                         "{interviewerText}"
                       </p>
                     ) : (
-                      <p className="text-white/10 italic font-light tracking-[0.2em] uppercase text-xs pt-8">
+                      <p className="text-gray-300 dark:text-white/10 italic font-light tracking-[0.2em] uppercase text-xs pt-8">
                         {t.contextPlaceholder}
                       </p>
                     )}
@@ -893,13 +893,13 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
           <div className="h-16 flex items-center justify-end px-4 z-40 relative">
             {showFinishConfirm ? (
-              <div className="flex items-center gap-4 bg-red-950/50 backdrop-blur-2xl border border-red-500/30 p-3 pl-6 rounded-2xl animate-in fade-in zoom-in duration-200 shadow-2xl max-w-2xl">
+              <div className="flex items-center gap-4 bg-red-50 dark:bg-red-950/50 backdrop-blur-2xl border border-red-200 dark:border-red-500/30 p-3 pl-6 rounded-2xl animate-in fade-in zoom-in duration-200 shadow-2xl max-w-2xl">
                 <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-black text-red-100 uppercase tracking-widest flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-red-400" />
+                  <span className="text-[11px] font-black text-red-900 dark:text-red-100 uppercase tracking-widest flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400" />
                     {lang === "zh" ? "提前结束面试" : "Finish Interview Early"}
                   </span>
-                  <span className="text-[10px] text-red-200/60 font-medium">
+                  <span className="text-[10px] text-red-700 dark:text-red-200/60 font-medium">
                     {lang === "zh"
                       ? "提前结束面试，不会产生个性化报告，也不会影响现有能力的分数，是否确定？"
                       : "Ending early won't generate a report or affect your current scores. Are you sure?"}
@@ -908,7 +908,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                 <div className="flex items-center gap-2 ml-4">
                   <button
                     onClick={() => setShowFinishConfirm(false)}
-                    className="px-4 py-2 bg-white/5 hover:bg-white/10 text-white rounded-xl text-[10px] font-black uppercase transition-colors border border-white/10"
+                    className="px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 text-gray-900 dark:text-white rounded-xl text-[10px] font-black uppercase transition-colors border border-gray-200 dark:border-white/10"
                   >
                     {t.back}
                   </button>
@@ -936,13 +936,13 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
         </div>
 
         {/* Sidebar Transcript */}
-        <div className="w-96 border-l border-white/10 flex flex-col bg-black/40 backdrop-blur-md z-30">
-          <div className="p-8 border-b border-white/10 flex items-center justify-between">
+        <div className="w-96 border-l border-gray-200 dark:border-white/10 flex flex-col bg-gray-50 dark:bg-black/40 backdrop-blur-md z-30">
+          <div className="p-8 border-b border-gray-200 dark:border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center border border-white/10">
-                <History className="w-5 h-5 text-white/60" />
+              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-white/5 flex items-center justify-center border border-gray-200 dark:border-white/10">
+                <History className="w-5 h-5 text-gray-600 dark:text-white/60" />
               </div>
-              <span className="text-xs font-black uppercase tracking-widest text-white/60">
+              <span className="text-xs font-black uppercase tracking-widest text-gray-600 dark:text-white/60">
                 {t.liveTranscript}
               </span>
             </div>
@@ -955,7 +955,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
             {isLoadingHistory ? (
               <div className="text-center py-32 flex flex-col items-center gap-6">
                 <Loader2 className="w-16 h-16 animate-spin text-blue-500" />
-                <p className="text-sm font-bold uppercase tracking-widest text-white/40">
+                <p className="text-sm font-bold uppercase tracking-widest text-gray-400 dark:text-white/40">
                   {lang === "zh"
                     ? "加载历史对话..."
                     : "Loading Chat History..."}
@@ -963,8 +963,8 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
               </div>
             ) : messages.length === 0 ? (
               <div className="text-center py-32 opacity-10 flex flex-col items-center gap-6">
-                <MessageSquare className="w-16 h-16" />
-                <p className="text-sm font-bold uppercase tracking-widest">
+                <MessageSquare className="w-16 h-16 text-gray-400 dark:text-white" />
+                <p className="text-sm font-bold uppercase tracking-widest text-gray-400 dark:text-white">
                   {t.contextPlaceholder}
                 </p>
               </div>
@@ -1063,7 +1063,7 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                         <div
                           className={`max-w-[90%] p-5 rounded-3xl text-sm leading-relaxed border transition-all ${
                             m.role === "assistant"
-                              ? "bg-white/5 text-white/80 border-white/10 rounded-tl-none"
+                              ? "bg-gray-100 dark:bg-white/5 text-gray-900 dark:text-white/80 border-gray-200 dark:border-white/10 rounded-tl-none"
                               : "bg-blue-600/10 text-blue-100 border-blue-500/20 rounded-tr-none"
                           }`}
                         >
@@ -1071,11 +1071,13 @@ const InterviewRoom: React.FC<InterviewRoomProps> = ({
                         </div>
                       )}
                       <div className="flex items-center gap-2 mt-2 px-1">
-                        <span className="text-[9px] text-white/20 uppercase tracking-widest font-black">
+                        <span className="text-[9px] text-gray-400 dark:text-white/20 uppercase tracking-widest font-black">
                           {m.role === "assistant" ? t.interviewer : t.you}
                         </span>
-                        <span className="text-[9px] text-white/10">•</span>
-                        <span className="text-[9px] text-white/20 font-bold">
+                        <span className="text-[9px] text-gray-300 dark:text-white/10">
+                          •
+                        </span>
+                        <span className="text-[9px] text-gray-400 dark:text-white/20 font-bold">
                           {new Date(m.timestamp).toLocaleTimeString([], {
                             hour: "2-digit",
                             minute: "2-digit",
