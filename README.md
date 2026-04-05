@@ -150,3 +150,15 @@ src/
 ├── routes/           # Routing configuration
 └── assets/           # Static assets
 ```
+
+## License
+
+This project is open source under the [GNU General Public License v3.0 (GPLv3)](./LICENSE).
+
+Copyright (c) 2026 [SkyLee424](https://github.com/SkyLee424). All rights reserved.
+
+Under the GPLv3 license, anyone is free to use, modify, and distribute this project. However, **the core restrictions** are as follows:
+
+1. **Open Source Code:** If anyone develops, modifies, and distributes derivative software based on this project, the source code of that derivative software **must be open source under the GPLv3 license**.
+2. **Copyright Retention:** Anyone in any derivative version **must fully retain the original author's copyright notice**.
+3. **Plagiarism Prohibited:** It is prohibited for anyone to conceal the source code, appropriate this project for awards, major assignments, or commercial closed-source purposes.
