@@ -1,6 +1,5 @@
 export const ROUTES = {
     LANDING: "/",
-    AUTH: "/auth",
     DASHBOARD: "/dashboard",
     SETUP: "/setup",
     INTERVIEW: "/interview",

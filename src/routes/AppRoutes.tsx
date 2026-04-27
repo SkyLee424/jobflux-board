@@ -11,9 +11,6 @@ import { ROUTES } from "@/constants/routes";
 const Landing = lazy(() =>
   import("@features/auth").then((m) => ({ default: m.Landing })),
 );
-const Auth = lazy(() =>
-  import("@features/auth").then((m) => ({ default: m.Auth })),
-);
 const Dashboard = lazy(() => import("@features/profile/components/Dashboard"));
 const SetupWizard = lazy(() =>
   import("@features/interview").then((m) => ({ default: m.SetupWizard })),
@@ -49,7 +46,6 @@ interface AppRoutesProps {
   onBackFromEvaluation: () => void;
   onUpdateUser: (user: User) => void;
   onUpdateResume: (resumeText: string, fileMeta?: any) => void;
-  onGetStarted: () => void;
   config: any;
   activeResult: string | null;
 }
@@ -70,7 +66,6 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
   onBackFromEvaluation,
   onUpdateUser,
   onUpdateResume,
-  onGetStarted,
   config,
   activeResult,
 }) => {
@@ -84,18 +79,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
             user ? (
               <Navigate to={ROUTES.DASHBOARD} replace />
             ) : (
-              <Landing onGetStarted={onGetStarted} />
-            )
-          }
-        />
-
-        <Route
-          path={ROUTES.AUTH}
-          element={
-            user ? (
-              <Navigate to={ROUTES.DASHBOARD} replace />
-            ) : (
-              <Auth onLogin={onLogin} onBack={onLogoClick} />
+              <Landing onLogin={onLogin} />
             )
           }
         />

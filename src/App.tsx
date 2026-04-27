@@ -244,7 +244,6 @@ const AppContent: React.FC = () => {
             onBackFromEvaluation={handleBackFromEvaluation}
             onUpdateUser={handleUpdateUser}
             onUpdateResume={handleUpdateResume}
-            onGetStarted={handleStartSetup}
             config={config}
             activeResult={activeResult}
           />

@@ -1,5 +1,4 @@
 // Auth module exports
-export { default as Auth } from './components/Auth';
 export { default as Landing } from './components/Landing';
 export { authService } from './services/auth-service';
 

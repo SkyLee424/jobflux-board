@@ -11,7 +11,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ user }) => {
 
   if (!user) {
     // Save current path for redirect after login
-    return <Navigate to="/auth" state={{ from: location.pathname }} replace />;
+    return <Navigate to="" state={{ from: location.pathname }} replace />;
   }
 
   return <Outlet />;
